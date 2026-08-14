@@ -39,3 +39,6 @@ Thumbs.db
 # Custom Agent files
 .agents/
 .gemini/
+
+# Java build outputs
+**/target/

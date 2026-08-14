@@ -1,11 +1,15 @@
+com\path\auth\dto\ForgotPasswordRequest.class
 com\path\auth\exception\GlobalExceptionHandler.class
 com\path\auth\service\UserService.class
 com\path\auth\dto\UserProfileResponse$UserProfileResponseBuilder.class
 com\path\auth\controller\AuthController.class
 com\path\auth\entity\User.class
+com\path\auth\dto\ResetPasswordRequest.class
 com\path\auth\security\JwtAuthenticationFilter.class
 com\path\auth\security\JwtTokenProvider.class
+com\path\auth\dto\VerificationRequest.class
 com\path\auth\dto\LoginRequest.class
+com\path\auth\service\EmailService.class
 com\path\auth\repository\UserRepository.class
 com\path\auth\dto\UserProfileResponse.class
 com\path\auth\dto\UserUpdateRequest.class

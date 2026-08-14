@@ -26,4 +26,22 @@ public class AuthController {
         TokenResponse response = userService.login(request);
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<String> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        userService.forgotPassword(request);
+        return ResponseEntity.ok("Password reset email sent successfully");
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<String> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        userService.resetPassword(request);
+        return ResponseEntity.ok("Password reset successfully");
+    }
+
+    @PostMapping("/verify")
+    public ResponseEntity<String> verify(@Valid @RequestBody VerificationRequest request) {
+        userService.verify(request);
+        return ResponseEntity.ok("Account verified successfully");
+    }
 }
