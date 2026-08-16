@@ -75,5 +75,16 @@ services:
       - wallet-core-service
       - scraper-engine-service
 
+  # Frontend Application (React + Vite, Port 3000)
+  path-frontend:
+    build:
+      context: ./path-frontend
+      dockerfile: Dockerfile
+    container_name: path-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api-gateway
+
 volumes:
   postgres_data:

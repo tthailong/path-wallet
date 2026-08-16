@@ -1,0 +1,94 @@
+import axios from 'axios';
+
+// Get API Gateway URL from environment variable or default to local API gateway
+const API_URL = (import.meta as any).env?.VITE_API_GATEWAY_URL || 'http://localhost:8080';
+
+export const apiClient = axios.create({
+  baseURL: API_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Automatically inject JWT token from localStorage if available
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem('path_token');
+  if (token && config.headers) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
+
+// Auth API client
+export const authApi = {
+  login: async (email: string, password_hash: string) => {
+    const response = await apiClient.post('/api/v1/auth/login', { email, password: password_hash });
+    return response.data; // Expected response: { token: string, ... }
+  },
+  register: async (email: string, password_hash: string, fullName: string) => {
+    const response = await apiClient.post('/api/v1/auth/register', { email, password: password_hash, fullName });
+    return response.data;
+  },
+  verify: async (email: string, code: string) => {
+    const response = await apiClient.post('/api/v1/auth/verify', { email, code });
+    return response.data;
+  },
+  forgotPassword: async (email: string) => {
+    const response = await apiClient.post('/api/v1/auth/forgot-password', { email });
+    return response.data;
+  },
+  resetPassword: async (token: string, newPassword_hash: string) => {
+    const response = await apiClient.post('/api/v1/auth/reset-password', { token, newPassword: newPassword_hash });
+    return response.data;
+  }
+};
+
+// Wallet API client
+export const walletApi = {
+  getBlocks: async () => {
+    const response = await apiClient.get('/api/v1/wallet/blocks');
+    return response.data;
+  },
+  createBlock: async (data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string }) => {
+    const response = await apiClient.post('/api/v1/wallet/blocks', data);
+    return response.data;
+  },
+  updateBlock: async (blockId: string, data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string }) => {
+    const response = await apiClient.put(`/api/v1/wallet/blocks/${blockId}`, data);
+    return response.data;
+  },
+  deleteBlock: async (blockId: string) => {
+    const response = await apiClient.delete(`/api/v1/wallet/blocks/${blockId}`);
+    return response.data;
+  },
+  createAsset: async (data: { blockId: string; assetName: string; assetCategory: string }) => {
+    const response = await apiClient.post('/api/v1/wallet/assets', data);
+    return response.data;
+  },
+  createTransaction: async (data: { assetId: string; quantity: number; buyPricePerUnit: number; notes?: string }) => {
+    const response = await apiClient.post('/api/v1/wallet/transactions', data);
+    return response.data;
+  },
+  getValuation: async () => {
+    const response = await apiClient.get('/api/v1/wallet/valuation');
+    return response.data;
+  }
+};
+
+// Scraper API client
+export const scraperApi = {
+  scrapeGold: async (sjcUrl: string, pnjUrl: string) => {
+    const response = await apiClient.get('/api/v1/scrape/gold', { params: { sjc_url: sjcUrl, pnj_url: pnjUrl } });
+    return response.data;
+  },
+  scrapeForex: async (forexUrl: string) => {
+    const response = await apiClient.get('/api/v1/scrape/forex', { params: { forex_url: forexUrl } });
+    return response.data;
+  },
+  scrapeCustom: async (url: string, selector: string) => {
+    const response = await apiClient.post('/api/v1/scrape/custom', { url, selector });
+    return response.data;
+  }
+};
