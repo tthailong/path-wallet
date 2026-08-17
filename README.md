@@ -64,7 +64,7 @@ path-asset-tracker/
 │
 └── path-frontend/                          # PNPM Monorepo frontend structure (Port 3000 Nginx serve / dev)
     ├── apps/
-    │   └── dashboard/                      # Main React 19 dashboard UI
+    │   └── dashboard/                      # Main React 19 client dashboard (contains components/ and pages/)
     └── packages/
         ├── shared-types/                   # Shared TypeScript models
         ├── shared-ui/                      # Shared CSS styling, glassmorphism, and metal tokens
