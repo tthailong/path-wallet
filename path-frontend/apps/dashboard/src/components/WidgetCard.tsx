@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { CurrencyType } from 'shared-types';
 
 export interface BlockConfig {
@@ -14,6 +15,9 @@ export interface BlockConfig {
   isPLTrend?: boolean;
   colSpan?: number;
   rowSpan?: number;
+  mobileRowSpan?: number;
+  colStart?: number;
+  rowStart?: number;
   scrapeTargetUrl?: string | null;
   customSelector?: string | null;
 }
@@ -39,6 +43,19 @@ export default function WidgetCard({
   handleDragEnd,
   handleResizeStart,
 }: WidgetCardProps) {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 640);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const activeRowSpan = isMobile ? (block.mobileRowSpan || block.rowSpan || 1) : (block.rowSpan || 1);
+
   return (
     <article 
       id={block.id}
@@ -48,13 +65,16 @@ export default function WidgetCard({
       onDragOver={(e) => handleDragOver(e, block.id)}
       onDragEnd={handleDragEnd}
       style={{
-        gridColumn: `span ${block.colSpan || 4}`,
-        gridRow: `span ${block.rowSpan || 1}`,
+        '--col-span': block.colSpan || 4,
+        '--row-span': block.rowSpan || 1,
+        '--mobile-row-span': block.mobileRowSpan || block.rowSpan || 1,
+        '--tablet-col-span': (block.colSpan && block.colSpan >= 8) ? 2 : 1,
+        '--tablet-row-span': block.rowSpan || 1,
         // Snap resizing layout style
         transition: resizingId === block.id ? 'none' : 'all 0.15s ease-out',
         cursor: editMode ? (draggedId === block.id ? 'grabbing' : 'grab') : undefined,
         opacity: draggedId === block.id ? 0.6 : undefined,
-      }}
+      } as React.CSSProperties}
     >
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
       
@@ -77,41 +97,43 @@ export default function WidgetCard({
       <div className="flex items-baseline gap-2 mb-4 relative z-10 flex-wrap">
         <span className="font-label-ui text-[#94A3B8] drop-shadow-sm">{block.label}</span>
         <span className={`font-metric-primary drop-shadow-md shadow-black/50 ${
-          block.trendDirection === 'up' ? 'text-trend-up text-lg md:text-xl' : 'text-white text-base md:text-lg'
-        }`}>
+          block.trendDirection === 'down' ? 'text-trend-down' : 'text-white'
+        } text-lg md:text-xl`}>
           {block.value}
         </span>
       </div>
 
-      {/* Sparkline */}
-      <div aria-hidden="true" className="flex-1 relative w-full h-full min-h-[50px] z-10">
-        <svg className="w-full h-full" preserveAspectRatio="none" style={{
-          filter: block.trendDirection === 'up' 
-            ? 'drop-shadow(0 0 6px rgba(226, 232, 240, 0.6))' 
-            : 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.4))'
-        }} viewBox="0 0 400 100">
-          <defs>
-            <linearGradient id={`gradient-${block.id}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={block.trendDirection === 'up' ? 'rgba(226, 232, 240, 0.3)' : 'rgba(239, 68, 68, 0.3)'} />
-              <stop offset="100%" stopColor={block.trendDirection === 'up' ? 'rgba(226, 232, 240, 0)' : 'rgba(239, 68, 68, 0)'} />
-            </linearGradient>
-          </defs>
-          <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="25" y2="25" />
-          <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="50" y2="50" />
-          <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="75" y2="75" />
-          
-          <path 
-            d={
-              block.sparklinePoints.length === 5 
-                ? "M0,20 L100,40 L200,30 L300,60 L400,80" 
-                : "M0,80 L50,75 L100,85 L150,60 L200,65 L250,40 L300,45 L350,20 L400,10"
-            } 
-            fill={`url(#gradient-${block.id})`}
-            stroke={block.trendDirection === 'up' ? '#E2E8F0' : '#EF4444'} 
-            strokeWidth="2.5" 
-          />
-        </svg>
-      </div>
+      {/* Sparkline - only shown when block height (activeRowSpan) is greater than 1 */}
+      {activeRowSpan > 1 ? (
+        <div aria-hidden="true" className="flex-1 relative w-full h-full min-h-[50px] z-10">
+          <svg className="w-full h-full" preserveAspectRatio="none" style={{
+            filter: block.trendDirection === 'up' 
+              ? 'drop-shadow(0 0 6px rgba(226, 232, 240, 0.6))' 
+              : 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.4))'
+          }} viewBox="0 0 400 100">
+            <defs>
+              <linearGradient id={`gradient-${block.id}`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={block.trendDirection === 'up' ? 'rgba(226, 232, 240, 0.3)' : 'rgba(239, 68, 68, 0.3)'} />
+                <stop offset="100%" stopColor={block.trendDirection === 'up' ? 'rgba(226, 232, 240, 0)' : 'rgba(239, 68, 68, 0)'} />
+              </linearGradient>
+            </defs>
+            <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="25" y2="25" />
+            <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="50" y2="50" />
+            <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="75" y2="75" />
+            
+            <path 
+              d={
+                block.sparklinePoints.length === 5 
+                  ? "M0,20 L100,40 L200,30 L300,60 L400,80" 
+                  : "M0,80 L50,75 L100,85 L150,60 L200,65 L250,40 L300,45 L350,20 L400,10"
+              } 
+              fill={`url(#gradient-${block.id})`}
+              stroke={block.trendDirection === 'up' ? '#E2E8F0' : '#EF4444'} 
+              strokeWidth="2.5" 
+            />
+          </svg>
+        </div>
+      ) : null}
       
       {/* Resizing Handle - Thick White corner shape (Grip) active only in Edit Layout Mode */}
       {editMode ? (

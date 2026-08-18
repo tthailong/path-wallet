@@ -256,12 +256,17 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
     const targetBlock = activeBlocks.find(b => b.id === id);
     if (!targetBlock) return;
 
+    const isMobile = window.innerWidth < 640;
+    const initialRowSpan = isMobile 
+      ? (targetBlock.mobileRowSpan || targetBlock.rowSpan || 1) 
+      : (targetBlock.rowSpan || 1);
+
     setResizingId(id);
     setResizeStart({
       x: e.clientX,
       y: e.clientY,
       colSpan: targetBlock.colSpan || 4,
-      rowSpan: targetBlock.rowSpan || 1
+      rowSpan: initialRowSpan
     });
   };
 
@@ -269,19 +274,27 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
     if (!resizingId || !resizeStart) return;
 
     const handleMouseMove = (e: MouseEvent) => {
-      const dx = e.clientX - resizeStart.x;
       const dy = e.clientY - resizeStart.y;
-
-      // Snapping step parameters in pixels
-      const colStep = 70;
+      const isMobile = window.innerWidth < 640;
       const rowStep = 90;
 
-      const newColSpan = Math.max(2, Math.min(12, resizeStart.colSpan + Math.round(dx / colStep)));
-      const newRowSpan = Math.max(1, Math.min(4, resizeStart.rowSpan + Math.round(dy / rowStep)));
+      if (isMobile) {
+        // Mobile only allows vertical resize to rowSpan 1 or 2
+        const newMobileRowSpan = Math.max(1, Math.min(2, resizeStart.rowSpan + Math.round(dy / rowStep)));
+        setActiveBlocks(prevBlocks =>
+          prevBlocks.map(b => (b.id === resizingId ? { ...b, mobileRowSpan: newMobileRowSpan } : b))
+        );
+      } else {
+        // Desktop updates both colSpan and rowSpan
+        const dx = e.clientX - resizeStart.x;
+        const colStep = 70;
+        const newColSpan = Math.max(2, Math.min(12, resizeStart.colSpan + Math.round(dx / colStep)));
+        const newRowSpan = Math.max(1, Math.min(4, resizeStart.rowSpan + Math.round(dy / rowStep)));
 
-      setActiveBlocks(prevBlocks =>
-        prevBlocks.map(b => (b.id === resizingId ? { ...b, colSpan: newColSpan, rowSpan: newRowSpan } : b))
-      );
+        setActiveBlocks(prevBlocks =>
+          prevBlocks.map(b => (b.id === resizingId ? { ...b, colSpan: newColSpan, rowSpan: newRowSpan } : b))
+        );
+      }
     };
 
     const handleMouseUp = () => {
@@ -406,7 +419,7 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-canvas-padding custom-scrollbar relative flex flex-col">
+    <div className="flex-1 overflow-y-auto p-4 pb-28 md:p-canvas-padding custom-scrollbar relative flex flex-col">
       {/* WebGL Background Gradient Hint */}
       <div 
         aria-hidden="true" 
@@ -561,7 +574,7 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
 
       {/* Widget Grid Canvas */}
       <div 
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 auto-rows-[minmax(140px,auto)] relative z-10"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 auto-rows-[140px] relative z-10"
         style={{ contentVisibility: 'auto' }}
         onDragOver={handleGridDragOver}
       >
