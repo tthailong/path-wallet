@@ -6,8 +6,11 @@ import DashboardPage from './pages/DashboardPage';
 import GoldPage from './pages/GoldPage';
 import CashPage from './pages/CashPage';
 import SettingsPage from './pages/SettingsPage';
+import AuthPage from './pages/AuthPage';
 
 export default function App() {
+  const [token, setToken] = useState<string | null>(localStorage.getItem('path_token'));
+
   // Navigation active tab (Sidebar tabs)
   const [activeTab, setActiveTab] = useState<'dashboard' | 'gold' | 'cash' | 'settings'>('dashboard');
 
@@ -17,6 +20,8 @@ export default function App() {
 
   // Syncing with backend API where possible
   useEffect(() => {
+    if (!token) return;
+
     async function loadBackendData() {
       try {
         const val = await walletApi.getValuation();
@@ -25,14 +30,18 @@ export default function App() {
           const pad = (n: number) => n.toString().padStart(2, '0');
           setLastUpdated(`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`);
         }
-      } catch (e) {
+      } catch (e: any) {
         console.log("Backend offline or connection failed. Operating in standalone demo mode.");
+        if (e.response?.status === 401) {
+          localStorage.removeItem('path_token');
+          setToken(null);
+        }
       }
     }
     loadBackendData();
     const interval = setInterval(loadBackendData, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [token]);
 
   // Action: Simulate pricing reload
   const handleReload = () => {
@@ -44,6 +53,15 @@ export default function App() {
       setLastUpdated(`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`);
     }, 1200);
   };
+
+  const handleLogout = () => {
+    localStorage.removeItem('path_token');
+    setToken(null);
+  };
+
+  if (!token) {
+    return <AuthPage onLoginSuccess={(t) => setToken(t)} />;
+  }
 
   return (
     <div className="w-full h-full flex flex-col md:flex-row bg-bg-canvas text-on-surface">
@@ -83,7 +101,10 @@ export default function App() {
         )}
         
         {activeTab === 'settings' && (
-          <SettingsPage onBackToDashboard={() => setActiveTab('dashboard')} />
+          <SettingsPage 
+            onBackToDashboard={() => setActiveTab('dashboard')} 
+            onLogout={handleLogout}
+          />
         )}
       </main>
     </div>
