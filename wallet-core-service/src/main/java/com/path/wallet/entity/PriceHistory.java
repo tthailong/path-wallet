@@ -1,5 +1,6 @@
 package com.path.wallet.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -24,6 +25,7 @@ public class PriceHistory {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "asset_id", nullable = false)
+    @JsonIgnore
     private Asset asset;
 
     @Column(nullable = false, precision = 18, scale = 4)

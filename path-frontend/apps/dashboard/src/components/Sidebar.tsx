@@ -5,9 +5,10 @@ import brandLogo from '../assets/logopath.png';
 interface SidebarProps {
   activeTab: 'dashboard' | 'gold' | 'cash' | 'settings';
   setActiveTab: (tab: 'dashboard' | 'gold' | 'cash' | 'settings') => void;
+  userProfile?: { fullName: string; email: string } | null;
 }
 
-export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
+export default function Sidebar({ activeTab, setActiveTab, userProfile }: SidebarProps) {
   return (
     <nav
       aria-label="Điều hướng chính"
@@ -95,8 +96,12 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             <span aria-hidden="true" className="material-symbols-outlined text-bg-canvas text-[20px]">person</span>
           </div>
           <div className="min-w-0">
-            <p className="font-block-header text-[13px] text-white truncate">Admin Path</p>
-            <p className="font-label-ui text-[11px] text-on-surface-variant truncate">Quản lý</p>
+            <p className="font-block-header text-[13px] text-white truncate">
+              {userProfile?.fullName || 'Admin Path'}
+            </p>
+            <p className="font-label-ui text-[11px] text-on-surface-variant truncate">
+              {userProfile?.email || 'Quản lý'}
+            </p>
           </div>
         </div>
       </div>

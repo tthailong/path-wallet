@@ -56,10 +56,39 @@ export default function WidgetCard({
 
   const activeRowSpan = isMobile ? (block.mobileRowSpan || block.rowSpan || 1) : (block.rowSpan || 1);
 
+  const { line: linePath, area: areaPath } = (() => {
+    const points = block.sparklinePoints;
+    if (!points || points.length < 2) {
+      return {
+        line: "M0,50 L400,50",
+        area: "M0,50 L400,50 L400,100 L0,100 Z"
+      };
+    }
+    const min = Math.min(...points);
+    const max = Math.max(...points);
+    const range = max - min;
+    const width = 400;
+    const height = 100;
+    const padding = 15;
+    const drawHeight = height - padding * 2;
+
+    const coords = points.map((val, idx) => {
+      const x = (idx / (points.length - 1)) * width;
+      const ratio = range === 0 ? 0.5 : (val - min) / range;
+      const y = height - padding - ratio * drawHeight;
+      return { x, y };
+    });
+
+    const line = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    const area = `${line} L400,100 L0,100 Z`;
+
+    return { line, area };
+  })();
+
   return (
     <article 
       id={block.id}
-      className="rounded-xl metal-panel p-block-padding flex flex-col relative overflow-hidden group select-none"
+      className="rounded-xl metal-panel p-block-padding flex flex-col relative overflow-hidden group select-none dashboard-widget"
       draggable={editMode}
       onDragStart={(e) => handleDragStart(e, block.id)}
       onDragOver={(e) => handleDragOver(e, block.id)}
@@ -122,12 +151,13 @@ export default function WidgetCard({
             <line stroke="rgba(255,255,255,0.05)" strokeDasharray="4" x1="0" x2="400" y1="75" y2="75" />
             
             <path 
-              d={
-                block.sparklinePoints.length === 5 
-                  ? "M0,20 L100,40 L200,30 L300,60 L400,80" 
-                  : "M0,80 L50,75 L100,85 L150,60 L200,65 L250,40 L300,45 L350,20 L400,10"
-              } 
+              d={areaPath} 
               fill={`url(#gradient-${block.id})`}
+              stroke="none" 
+            />
+            <path 
+              d={linePath} 
+              fill="none"
               stroke={block.trendDirection === 'up' ? '#E2E8F0' : '#EF4444'} 
               strokeWidth="2.5" 
             />

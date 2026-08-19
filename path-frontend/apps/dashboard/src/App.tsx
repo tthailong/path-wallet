@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { walletApi } from 'shared-api';
+import { walletApi, authApi } from 'shared-api';
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
 import DashboardPage from './pages/DashboardPage';
@@ -10,6 +10,7 @@ import AuthPage from './pages/AuthPage';
 
 export default function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('path_token'));
+  const [userProfile, setUserProfile] = useState<{ fullName: string; email: string } | null>(null);
 
   // Navigation active tab (Sidebar tabs)
   const [activeTab, setActiveTab] = useState<'dashboard' | 'gold' | 'cash' | 'settings'>('dashboard');
@@ -17,6 +18,29 @@ export default function App() {
   // API synchronization and update timestamp states
   const [lastUpdated, setLastUpdated] = useState<string>('13:11:39 04/08/2026');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+
+  // Fetch user profile on token change
+  useEffect(() => {
+    if (!token) {
+      setUserProfile(null);
+      return;
+    }
+
+    async function fetchProfile() {
+      try {
+        const profile = await authApi.getProfile();
+        setUserProfile(profile);
+      } catch (e: any) {
+        console.error("Failed to fetch user profile", e);
+        if (e.response?.status === 401) {
+          localStorage.removeItem('path_token');
+          setToken(null);
+          setUserProfile(null);
+        }
+      }
+    }
+    fetchProfile();
+  }, [token]);
 
   // Syncing with backend API where possible
   useEffect(() => {
@@ -44,14 +68,20 @@ export default function App() {
   }, [token]);
 
   // Action: Simulate pricing reload
-  const handleReload = () => {
+  const handleReload = async (callback?: () => Promise<void>) => {
     setIsRefreshing(true);
-    setTimeout(() => {
+    try {
+      if (callback) {
+        await callback();
+      }
+    } catch (err) {
+      console.error("Failed to run reload callback", err);
+    } finally {
       setIsRefreshing(false);
       const now = new Date();
       const pad = (n: number) => n.toString().padStart(2, '0');
       setLastUpdated(`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`);
-    }, 1200);
+    }
   };
 
   const handleLogout = () => {
@@ -74,7 +104,7 @@ export default function App() {
       </a>
 
       {/* Left Sidebar Layout component */}
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} userProfile={userProfile} />
 
       {/* Main Content Area */}
       <main 
@@ -89,6 +119,7 @@ export default function App() {
           <DashboardPage 
             isRefreshing={isRefreshing}
             handleReload={handleReload}
+            userEmail={userProfile?.email || null}
           />
         )}
         

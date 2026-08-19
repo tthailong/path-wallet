@@ -42,6 +42,10 @@ export const authApi = {
   resetPassword: async (token: string, newPassword_hash: string) => {
     const response = await apiClient.post('/api/v1/auth/reset-password', { token, newPassword: newPassword_hash });
     return response.data;
+  },
+  getProfile: async () => {
+    const response = await apiClient.get('/api/v1/users/profile');
+    return response.data;
   }
 };
 
@@ -51,11 +55,11 @@ export const walletApi = {
     const response = await apiClient.get('/api/v1/wallet/blocks');
     return response.data;
   },
-  createBlock: async (data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string }) => {
+  createBlock: async (data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string; gridX?: number; gridY?: number; gridW?: number; gridH?: number }) => {
     const response = await apiClient.post('/api/v1/wallet/blocks', data);
     return response.data;
   },
-  updateBlock: async (blockId: string, data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string }) => {
+  updateBlock: async (blockId: string, data: { title: string; currency: string; scrapeTargetUrl?: string; customSelector?: string; gridX?: number; gridY?: number; gridW?: number; gridH?: number }) => {
     const response = await apiClient.put(`/api/v1/wallet/blocks/${blockId}`, data);
     return response.data;
   },
@@ -63,8 +67,26 @@ export const walletApi = {
     const response = await apiClient.delete(`/api/v1/wallet/blocks/${blockId}`);
     return response.data;
   },
-  createAsset: async (data: { blockId: string; assetName: string; assetCategory: string }) => {
-    const response = await apiClient.post('/api/v1/wallet/assets', data);
+  createAsset: async (blockId: string, data: { assetName: string; assetCategory: string; latestScrapedPrice?: number }) => {
+    const response = await apiClient.post(`/api/v1/wallet/blocks/${blockId}/assets`, data);
+    return response.data;
+  },
+  getAssets: async (blockId: string) => {
+    const response = await apiClient.get(`/api/v1/wallet/blocks/${blockId}/assets`);
+    return response.data;
+  },
+  getSparkline: async (assetId: string) => {
+    const response = await apiClient.get(`/api/v1/wallet/assets/${assetId}/sparkline`);
+    return response.data;
+  },
+  logPrice: async (assetId: string, price: number) => {
+    const response = await apiClient.post(`/api/v1/wallet/assets/${assetId}/prices`, null, {
+      params: { price }
+    });
+    return response.data;
+  },
+  getBlockValuation: async (blockId: string) => {
+    const response = await apiClient.get(`/api/v1/wallet/blocks/${blockId}/valuation`);
     return response.data;
   },
   createTransaction: async (data: { assetId: string; quantity: number; buyPricePerUnit: number; notes?: string }) => {
@@ -79,11 +101,11 @@ export const walletApi = {
 
 // Scraper API client
 export const scraperApi = {
-  scrapeGold: async (sjcUrl: string, pnjUrl: string) => {
+  scrapeGold: async (sjcUrl?: string, pnjUrl?: string) => {
     const response = await apiClient.get('/api/v1/scrape/gold', { params: { sjc_url: sjcUrl, pnj_url: pnjUrl } });
     return response.data;
   },
-  scrapeForex: async (forexUrl: string) => {
+  scrapeForex: async (forexUrl?: string) => {
     const response = await apiClient.get('/api/v1/scrape/forex', { params: { forex_url: forexUrl } });
     return response.data;
   },

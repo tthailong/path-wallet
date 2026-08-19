@@ -63,20 +63,20 @@
 }
 
 /* Responsive Grid Spans for Dashboard Widgets */
-article[id^="block-"] {
+.dashboard-widget {
   grid-column: span 1 / span 1 !important;
   grid-row: span var(--mobile-row-span, 1) / span var(--mobile-row-span, 1) !important;
 }
 
 @media (min-width: 640px) {
-  article[id^="block-"] {
+  .dashboard-widget {
     grid-column: span var(--tablet-col-span, 1) / span var(--tablet-col-span, 1) !important;
     grid-row: span var(--tablet-row-span, 1) / span var(--tablet-row-span, 1) !important;
   }
 }
 
 @media (min-width: 1024px) {
-  article[id^="block-"] {
+  .dashboard-widget {
     grid-column: span var(--col-span, 4) / span var(--col-span, 4) !important;
     grid-row: span var(--row-span, 1) / span var(--row-span, 1) !important;
   }

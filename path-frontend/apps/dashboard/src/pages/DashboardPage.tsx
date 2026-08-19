@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { CurrencyType } from 'shared-types';
 import WidgetCard, { BlockConfig } from '../components/WidgetCard';
+import { walletApi, scraperApi } from 'shared-api';
 
 interface DashboardPageProps {
   isRefreshing: boolean;
-  handleReload: () => void;
+  handleReload: (callback?: () => Promise<void>) => void;
+  userEmail: string | null;
 }
 
-export default function DashboardPage({ isRefreshing, handleReload }: DashboardPageProps) {
+export default function DashboardPage({ isRefreshing, handleReload, userEmail }: DashboardPageProps) {
   // Board catalog selection tabs (Top bar categories)
   const [catalogTab, setCatalogTab] = useState<'Tất cả' | 'Vàng SJC' | 'Vàng PNJ' | 'Tiền mặt' | 'Ngoại tệ'>('Tất cả');
 
@@ -33,138 +35,304 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
   // Drag and drop state
   const [draggedId, setDraggedId] = useState<string | null>(null);
 
-  // Available catalog of blocks
-  const [catalogBlocks, setCatalogBlocks] = useState<BlockConfig[]>([
-    {
-      id: 'block-sjc-luong',
-      title: 'Vàng SJC (lượng)',
-      category: 'Vàng SJC',
-      currency: 'VND',
-      trend: '+12.4%',
-      trendDirection: 'up',
-      label: 'Giá trực tiếp:',
-      value: '85,500,000 VND',
-      sparklinePoints: [80, 75, 85, 60, 65, 40, 45, 20, 10],
-      colSpan: 8,
-      rowSpan: 2,
-    },
-    {
-      id: 'block-sjc-chi',
-      title: 'Vàng SJC (chỉ)',
-      category: 'Vàng SJC',
-      currency: 'VND',
-      trend: '+12.1%',
-      trendDirection: 'up',
-      label: 'Giá trực tiếp:',
-      value: '8,550,000 VND',
-      sparklinePoints: [78, 70, 80, 65, 50, 42, 30, 20],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-pnj-luong',
-      title: 'Vàng PNJ (lượng)',
-      category: 'Vàng PNJ',
-      currency: 'VND',
-      trend: '+8.4%',
-      trendDirection: 'up',
-      label: 'Giá trực tiếp:',
-      value: '78,200,000 VND',
-      sparklinePoints: [82, 80, 75, 60, 55, 45, 38, 30],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-pnj-nhan',
-      title: 'Vàng PNJ Nhẫn',
-      category: 'Vàng PNJ',
-      currency: 'VND',
-      trend: '+9.2%',
-      trendDirection: 'up',
-      label: 'Giá trực tiếp:',
-      value: '7,820,000 VND',
-      sparklinePoints: [80, 78, 72, 60, 50, 40, 32, 28],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-cash-vnd',
-      title: 'Tiền mặt VND',
-      category: 'Tiền mặt',
-      currency: 'VND',
-      trend: '+5.2%',
-      trendDirection: 'up',
-      label: 'Tổng cộng:',
-      value: '250,000,000 VND',
-      sparklinePoints: [80, 75, 85, 60, 65, 40, 45, 20, 10],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-cash-usd',
-      title: 'Tiền mặt USD',
-      category: 'Tiền mặt',
-      currency: 'USD',
-      trend: '+3.1%',
-      trendDirection: 'up',
-      label: 'Tổng cộng:',
-      value: '10,000 USD',
-      sparklinePoints: [60, 62, 58, 65, 70, 75, 78, 80],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-usd-holding',
-      title: 'Nắm giữ USD',
-      category: 'Ngoại tệ',
-      currency: 'USD',
-      trend: '+2.1%',
-      trendDirection: 'up',
-      label: 'Tỷ giá mua:',
-      value: '25,400 VND',
-      sparklinePoints: [90, 85, 88, 80, 75, 70, 65, 60],
-      colSpan: 4,
-      rowSpan: 2,
-    },
-    {
-      id: 'block-eur-holding',
-      title: 'Nắm giữ EUR',
-      category: 'Ngoại tệ',
-      currency: 'EUR',
-      trend: '+1.5%',
-      trendDirection: 'up',
-      label: 'Tỷ giá mua:',
-      value: '27,600 VND',
-      sparklinePoints: [85, 80, 78, 70, 68, 62, 58, 55],
-      colSpan: 4,
-      rowSpan: 1,
-    },
-    {
-      id: 'block-pl-trend',
-      title: 'Xu hướng P/L',
-      category: 'Tiền mặt',
-      currency: 'VND',
-      trend: '-1.5%',
-      trendDirection: 'down',
-      label: 'Loại tài sản:',
-      value: 'Tiền mặt VND',
-      sparklinePoints: [20, 40, 30, 60, 80],
-      colSpan: 4,
-      rowSpan: 1,
-      isPLTrend: true,
-    }
-  ]);
-
-  // Selected board item in the catalog list
-  const [selectedCatalogBlock, setSelectedCatalogBlock] = useState<BlockConfig>(catalogBlocks[0]);
+  // Available catalog of blocks (loaded from DB)
+  const [catalogBlocks, setCatalogBlocks] = useState<BlockConfig[]>([]);
 
   // Dashboard blocks currently active (added to canvas)
-  const [activeBlocks, setActiveBlocks] = useState<BlockConfig[]>([
-    catalogBlocks[0], // SJC Lượng
-    catalogBlocks[4], // Cash VND
-    catalogBlocks[6], // USD Holding
-    catalogBlocks[8], // P/L Trend
-  ]);
+  const [activeBlocks, setActiveBlocks] = useState<BlockConfig[]>([]);
+
+  // Selected board item in the catalog list
+  const [selectedCatalogBlock, setSelectedCatalogBlock] = useState<BlockConfig | null>(null);
+
+  // Loading state
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const getCategory = (title: string, currency: string): 'Vàng SJC' | 'Vàng PNJ' | 'Tiền mặt' | 'Ngoại tệ' => {
+    const t = title.toLowerCase();
+    if (t.includes('sjc')) return 'Vàng SJC';
+    if (t.includes('pnj')) return 'Vàng PNJ';
+    if (t.includes('ngoại tệ') || currency === 'USD' || currency === 'EUR') {
+      if (t.includes('tiền mặt')) return 'Tiền mặt';
+      return 'Ngoại tệ';
+    }
+    return 'Tiền mặt';
+  };
+
+  const seedAdminData = async () => {
+    try {
+      // 1. Gold SJC Block
+      const blockSjc = await walletApi.createBlock({
+        title: 'Vàng SJC (lượng)',
+        currency: 'VND',
+        scrapeTargetUrl: 'https://sjc.com.vn/xml/tygiagold.xml',
+        gridX: 0,
+        gridY: 0,
+        gridW: 8,
+        gridH: 2
+      });
+      const assetSjc = await walletApi.createAsset(blockSjc.blockId, {
+        assetName: 'Vàng SJC (lượng)',
+        assetCategory: 'GOLD',
+        latestScrapedPrice: 85500000
+      });
+      await walletApi.createTransaction({
+        assetId: assetSjc.assetId,
+        quantity: 1.0,
+        buyPricePerUnit: 76000000,
+        notes: 'Khởi tạo mặc định'
+      });
+      const sjcPrices = [80000000, 75000000, 85000000, 60000000, 65000000, 40000000, 45000000, 20000000, 85500000];
+      for (const price of sjcPrices) {
+        await walletApi.logPrice(assetSjc.assetId, price);
+      }
+
+      // 2. Cash VND Block
+      const blockVnd = await walletApi.createBlock({
+        title: 'Tiền mặt VND',
+        currency: 'VND',
+        gridX: 8,
+        gridY: 0,
+        gridW: 4,
+        gridH: 1
+      });
+      const assetVnd = await walletApi.createAsset(blockVnd.blockId, {
+        assetName: 'Tiền mặt VND',
+        assetCategory: 'CASH',
+        latestScrapedPrice: 1.0
+      });
+      await walletApi.createTransaction({
+        assetId: assetVnd.assetId,
+        quantity: 250000000.0,
+        buyPricePerUnit: 1.0,
+        notes: 'Khởi tạo mặc định'
+      });
+      const vndPrices = [250000000, 250000000];
+      for (const price of vndPrices) {
+        await walletApi.logPrice(assetVnd.assetId, price);
+      }
+
+      // 3. Forex USD Block
+      const blockUsd = await walletApi.createBlock({
+        title: 'Nắm giữ USD',
+        currency: 'USD',
+        scrapeTargetUrl: 'https://open.er-api.com/v6/latest/USD',
+        gridX: 0,
+        gridY: 2,
+        gridW: 4,
+        gridH: 2
+      });
+      const assetUsd = await walletApi.createAsset(blockUsd.blockId, {
+        assetName: 'Nắm giữ USD',
+        assetCategory: 'FOREX',
+        latestScrapedPrice: 25400
+      });
+      await walletApi.createTransaction({
+        assetId: assetUsd.assetId,
+        quantity: 10000.0,
+        buyPricePerUnit: 24630.0,
+        notes: 'Khởi tạo mặc định'
+      });
+      const usdPrices = [24000, 24300, 24100, 24500, 24900, 25100, 25400];
+      for (const price of usdPrices) {
+        await walletApi.logPrice(assetUsd.assetId, price);
+      }
+
+      // 4. Trend Block
+      const blockPl = await walletApi.createBlock({
+        title: 'Xu hướng P/L',
+        currency: 'VND',
+        gridX: 4,
+        gridY: 2,
+        gridW: 4,
+        gridH: 1
+      });
+      const assetPl = await walletApi.createAsset(blockPl.blockId, {
+        assetName: 'Tiền mặt VND',
+        assetCategory: 'CASH',
+        latestScrapedPrice: 1.0
+      });
+      await walletApi.logPrice(assetPl.assetId, 1.0);
+
+      // Save default admin active blocks order
+      const visibleIds = [blockSjc.blockId, blockVnd.blockId, blockUsd.blockId, blockPl.blockId];
+      localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(visibleIds));
+    } catch (err) {
+      console.error("Failed to seed admin user blocks", err);
+    }
+  };
+
+  const loadDashboardData = async () => {
+    if (!userEmail) return;
+    setIsLoading(true);
+    try {
+      let blocks = await walletApi.getBlocks();
+      
+      // Auto-seeding only for admin@path.com if 0 blocks exist
+      if (blocks.length === 0 && userEmail === 'admin@path.com') {
+        await seedAdminData();
+        blocks = await walletApi.getBlocks();
+      }
+
+      const formattedBlocks: BlockConfig[] = [];
+      const globalValuation = await walletApi.getValuation();
+
+      for (const b of blocks) {
+        let sparklinePoints = [50, 50, 50, 50, 50, 50, 50];
+        let trend = '+0.0%';
+        let trendDirection: 'up' | 'down' = 'up';
+        let value = `0 ${b.currency}`;
+        let label = 'Giá trị:';
+
+        const isPLTrend = b.title === 'Xu hướng P/L';
+
+        if (isPLTrend) {
+          label = 'Loại tài sản:';
+          value = 'Tổng tài sản';
+          
+          if (globalValuation && globalValuation.length > 0) {
+            const first = globalValuation[0];
+            const roi = first.roiPercentage || 0;
+            if (roi >= 0) {
+              trend = `+${roi.toFixed(1)}%`;
+              trendDirection = 'up';
+            } else {
+              trend = `${roi.toFixed(1)}%`;
+              trendDirection = 'down';
+            }
+          }
+        } else {
+          try {
+            const valuation = await walletApi.getBlockValuation(b.blockId);
+            if (valuation) {
+              const currentVal = valuation.currentValue || 0;
+              const roi = valuation.roiPercentage || 0;
+              
+              if (b.currency === 'GOLD_TAEL') {
+                value = `${currentVal.toLocaleString()} lượng`;
+              } else {
+                value = `${currentVal.toLocaleString()} ${b.currency}`;
+              }
+
+              if (valuation.absoluteProfitLoss >= 0) {
+                trend = `+${roi.toFixed(1)}%`;
+                trendDirection = 'up';
+              } else {
+                trend = `${roi.toFixed(1)}%`;
+                trendDirection = 'down';
+              }
+            }
+          } catch (err) {
+            console.error("Failed to load block valuation for", b.blockId, err);
+          }
+
+          if (b.title.toLowerCase().includes('tiền mặt')) {
+            label = 'Tổng cộng:';
+          } else if (b.title.toLowerCase().includes('nắm giữ') || b.title.toLowerCase().includes('tỷ giá')) {
+            label = 'Tỷ giá mua:';
+          } else {
+            label = 'Giá trực tiếp:';
+          }
+        }
+
+        try {
+          const assets = await walletApi.getAssets(b.blockId);
+          if (assets && assets.length > 0) {
+            const hist = await walletApi.getSparkline(assets[0].assetId);
+            if (hist && hist.length > 0) {
+              sparklinePoints = hist.map((ph: any) => ph.price);
+            } else {
+              const price = assets[0].latestScrapedPrice || 0;
+              sparklinePoints = [price * 0.9, price * 0.95, price * 0.93, price, price * 0.98, price * 1.02, price];
+            }
+          }
+        } catch (err) {
+          console.error("Failed to load assets/sparkline for block", b.blockId, err);
+        }
+
+        formattedBlocks.push({
+          id: b.blockId,
+          title: b.title,
+          category: getCategory(b.title, b.currency),
+          currency: b.currency as CurrencyType,
+          trend,
+          trendDirection,
+          label,
+          value,
+          sparklinePoints,
+          colSpan: b.gridW || 4,
+          rowSpan: b.gridH || 1,
+          scrapeTargetUrl: b.scrapeTargetUrl,
+          customSelector: b.customSelector,
+          isPLTrend
+        });
+      }
+
+      setCatalogBlocks(formattedBlocks);
+
+      const visibleIdsStr = localStorage.getItem(`path_visible_block_ids_${userEmail}`);
+      if (visibleIdsStr) {
+        const visibleIds = JSON.parse(visibleIdsStr) as string[];
+        const active = formattedBlocks.filter(fb => visibleIds.includes(fb.id));
+        active.sort((x, y) => visibleIds.indexOf(x.id) - visibleIds.indexOf(y.id));
+        setActiveBlocks(active);
+      } else {
+        setActiveBlocks(formattedBlocks);
+        localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(formattedBlocks.map(fb => fb.id)));
+      }
+
+      if (formattedBlocks.length > 0 && !selectedCatalogBlock) {
+        setSelectedCatalogBlock(formattedBlocks[0]);
+      }
+    } catch (err) {
+      console.error("Failed to load dashboard data from API", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (userEmail) {
+      loadDashboardData();
+    }
+  }, [userEmail]);
+
+  const performScrapeAndLog = async (blocks: BlockConfig[]) => {
+    try {
+      const goldData = await scraperApi.scrapeGold();
+      const forexData = await scraperApi.scrapeForex();
+
+      for (const b of blocks) {
+        const assets = await walletApi.getAssets(b.id);
+        for (const asset of assets) {
+          let priceToLog = 0;
+          const name = asset.assetName.toLowerCase();
+          const category = asset.assetCategory;
+
+          if (category === 'GOLD' || name.includes('sjc') || name.includes('pnj')) {
+            if (name.includes('sjc')) {
+              priceToLog = goldData.sjc_sell || goldData.sjc_buy || 85500000;
+            } else if (name.includes('pnj')) {
+              priceToLog = goldData.pnj_sell || goldData.pnj_buy || 78200000;
+            }
+          } else if (category === 'FOREX' || name.includes('usd') || name.includes('eur')) {
+            if (name.includes('usd')) {
+              priceToLog = forexData.usd_vnd || 25400;
+            } else if (name.includes('eur')) {
+              priceToLog = forexData.eur_vnd || 27600;
+            }
+          }
+
+          if (priceToLog > 0) {
+            await walletApi.logPrice(asset.assetId, priceToLog);
+          }
+        }
+      }
+      
+      await loadDashboardData();
+    } catch (err) {
+      console.error("Scraping and logging rates failed", err);
+    }
+  };
 
   // Filter catalog items shown below tabs based on active catalog tab
   const filteredCatalog = catalogBlocks.filter(b => {
@@ -192,8 +360,8 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
     }
 
     // Determine default spans based on preset size selection
-    const defaultCol = sizePreset === 'large' ? 8 : 4;
-    const defaultRow = sizePreset === 'large' ? 2 : 1;
+    const defaultCol = sizePreset === 'small' ? 4 : 8;
+    const defaultRow = sizePreset === 'small' ? 1 : 2;
 
     const blockToAdd: BlockConfig = {
       ...selectedCatalogBlock,
@@ -201,7 +369,9 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
       rowSpan: defaultRow
     };
 
-    setActiveBlocks([...activeBlocks, blockToAdd]);
+    const newActive = [...activeBlocks, blockToAdd];
+    setActiveBlocks(newActive);
+    localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(newActive.map(b => b.id)));
   };
 
   // Action: Remove selected block from the dashboard (uncheck it)
@@ -211,41 +381,65 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
       alert('Khối này hiện chưa được thêm vào bảng điều khiển.');
       return;
     }
-    setActiveBlocks(activeBlocks.filter(b => b.id !== selectedCatalogBlock.id));
+    const newActive = activeBlocks.filter(b => b.id !== selectedCatalogBlock.id);
+    setActiveBlocks(newActive);
+    localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(newActive.map(b => b.id)));
   };
 
   // Action: Add a completely new custom block to the catalog and select it
-  const handleCreateCustomBlock = (e: React.FormEvent) => {
+  const handleCreateCustomBlock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBlockTitle.trim()) return;
 
-    const customId = `block-custom-${Date.now()}`;
-    const newBlock: BlockConfig = {
-      id: customId,
-      title: newBlockTitle,
-      category: newBlockCategory,
-      currency: newBlockCurrency,
-      trend: '+0.0%',
-      trendDirection: 'up',
-      label: 'Giá trị:',
-      value: `0 ${newBlockCurrency}`,
-      sparklinePoints: [50, 50, 50, 50, 50, 50, 50],
-      colSpan: sizePreset === 'large' ? 8 : 4,
-      rowSpan: sizePreset === 'large' ? 2 : 1,
-      scrapeTargetUrl: newBlockUrl || null,
-      customSelector: newBlockSelector || null
-    };
+    try {
+      const gridW = sizePreset === 'large' ? 8 : 4;
+      const gridH = sizePreset === 'large' ? 2 : 1;
 
-    // Add to catalog
-    setCatalogBlocks([...catalogBlocks, newBlock]);
-    // Automatically set as active selected item
-    setSelectedCatalogBlock(newBlock);
-    setIsAddModalOpen(false);
-    
-    // Reset inputs
-    setNewBlockTitle('');
-    setNewBlockUrl('');
-    setNewBlockSelector('');
+      const newBlockDb = await walletApi.createBlock({
+        title: newBlockTitle,
+        currency: newBlockCurrency,
+        scrapeTargetUrl: newBlockUrl || undefined,
+        customSelector: newBlockSelector || undefined,
+        gridX: 0,
+        gridY: 0,
+        gridW,
+        gridH
+      });
+
+      // Create an asset for it
+      let category: 'GOLD' | 'FOREX' | 'CASH' | 'CRYPTO' = 'CASH';
+      if (newBlockCategory === 'Vàng SJC' || newBlockCategory === 'Vàng PNJ') {
+        category = 'GOLD';
+      } else if (newBlockCategory === 'Ngoại tệ') {
+        category = 'FOREX';
+      }
+
+      await walletApi.createAsset(newBlockDb.blockId, {
+        assetName: newBlockTitle,
+        assetCategory: category,
+        latestScrapedPrice: newBlockCurrency === 'USD' ? 25000 : (newBlockCurrency === 'EUR' ? 27000 : 1)
+      });
+
+      // Reload dashboard blocks
+      await loadDashboardData();
+
+      // Automatically add to visible list
+      const currentVisibleStr = localStorage.getItem(`path_visible_block_ids_${userEmail}`);
+      const visibleList = currentVisibleStr ? JSON.parse(currentVisibleStr) : [];
+      if (!visibleList.includes(newBlockDb.blockId)) {
+        visibleList.push(newBlockDb.blockId);
+        localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(visibleList));
+      }
+
+      setIsAddModalOpen(false);
+      // Reset inputs
+      setNewBlockTitle('');
+      setNewBlockUrl('');
+      setNewBlockSelector('');
+    } catch (err) {
+      console.error("Failed to create custom block", err);
+      alert("Lỗi khi tạo khối mới.");
+    }
   };
 
   // Resizing mouse handlers
@@ -297,7 +491,24 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
       }
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = async () => {
+      if (resizingId) {
+        const targetBlock = activeBlocks.find(b => b.id === resizingId);
+        if (targetBlock) {
+          try {
+            await walletApi.updateBlock(resizingId, {
+              title: targetBlock.title,
+              currency: targetBlock.currency,
+              scrapeTargetUrl: targetBlock.scrapeTargetUrl || undefined,
+              customSelector: targetBlock.customSelector || undefined,
+              gridW: targetBlock.colSpan,
+              gridH: targetBlock.rowSpan
+            });
+          } catch (err) {
+            console.error("Failed to persist resized block dimensions to backend", err);
+          }
+        }
+      }
       setResizingId(null);
       setResizeStart(null);
     };
@@ -309,7 +520,7 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [resizingId, resizeStart]);
+  }, [resizingId, resizeStart, activeBlocks]);
 
   // Drag and drop swap logic
   const attemptSwap = (targetId: string, rect: DOMRect, clientX: number, clientY: number) => {
@@ -491,9 +702,9 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
 
           {/* Reload Button */}
           <button 
-            onClick={handleReload}
+            onClick={() => handleReload(() => performScrapeAndLog(catalogBlocks))}
             className={`bg-[#1E2023] border border-white/10 text-white px-3 py-1.5 rounded hover:bg-white/5 transition-all flex items-center justify-center ${
-              isRefreshing ? 'animate-spin' : ''
+              isRefreshing ? 'opacity-50 pointer-events-none' : ''
             }`}
             title="Làm mới giá trực tiếp"
           >
@@ -573,25 +784,38 @@ export default function DashboardPage({ isRefreshing, handleReload }: DashboardP
       </div>
 
       {/* Widget Grid Canvas */}
-      <div 
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 auto-rows-[140px] relative z-10"
-        style={{ contentVisibility: 'auto' }}
-        onDragOver={handleGridDragOver}
-      >
-        {filteredActiveBlocks.map((block) => (
-          <WidgetCard
-            key={block.id}
-            block={block}
-            editMode={editMode}
-            draggedId={draggedId}
-            resizingId={resizingId}
-            handleDragStart={handleDragStart}
-            handleDragOver={handleDragOver}
-            handleDragEnd={handleDragEnd}
-            handleResizeStart={handleResizeStart}
-          />
-        ))}
-      </div>
+      {isLoading ? (
+        <div className="flex-1 flex items-center justify-center py-20 text-on-surface-variant font-block-header relative z-10">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-8 h-8 border-4 border-metallic-gold/30 border-t-metallic-gold rounded-full animate-spin"></div>
+            <span>Đang tải dữ liệu...</span>
+          </div>
+        </div>
+      ) : filteredActiveBlocks.length === 0 ? (
+        <div className="flex-1 flex items-center justify-center py-20 text-on-surface-variant font-block-header relative z-10 border border-white/5 bg-white/5 backdrop-blur-md rounded-xl">
+          Chưa có khối hiển thị nào. Bấm "Tạo mới" hoặc chọn từ danh mục để hiện khối.
+        </div>
+      ) : (
+        <div 
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 auto-rows-[140px] relative z-10"
+          style={{ contentVisibility: 'auto' }}
+          onDragOver={handleGridDragOver}
+        >
+          {filteredActiveBlocks.map((block) => (
+            <WidgetCard
+              key={block.id}
+              block={block}
+              editMode={editMode}
+              draggedId={draggedId}
+              resizingId={resizingId}
+              handleDragStart={handleDragStart}
+              handleDragOver={handleDragOver}
+              handleDragEnd={handleDragEnd}
+              handleResizeStart={handleResizeStart}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Add New Custom Block Dialog */}
       {isAddModalOpen && (
