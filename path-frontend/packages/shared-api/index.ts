@@ -27,8 +27,8 @@ export const authApi = {
     const response = await apiClient.post('/api/v1/auth/login', { email, password: password_hash });
     return response.data; // Expected response: { token: string, ... }
   },
-  register: async (email: string, password_hash: string, fullName: string) => {
-    const response = await apiClient.post('/api/v1/auth/register', { email, password: password_hash, fullName });
+  register: async (email: string, password_hash: string, fullName: string, captchaToken: string) => {
+    const response = await apiClient.post('/api/v1/auth/register', { email, password: password_hash, fullName, captchaToken });
     return response.data;
   },
   verify: async (email: string, code: string) => {
@@ -45,6 +45,14 @@ export const authApi = {
   },
   getProfile: async () => {
     const response = await apiClient.get('/api/v1/users/profile');
+    return response.data;
+  },
+  updateProfile: async (data: { fullName?: string; password?: string; code?: string }) => {
+    const response = await apiClient.put('/api/v1/users/profile', data);
+    return response.data;
+  },
+  sendPasswordUpdateCode: async () => {
+    const response = await apiClient.post('/api/v1/users/profile/password-code');
     return response.data;
   }
 };
@@ -90,12 +98,20 @@ export const walletApi = {
     return response.data;
   },
   createTransaction: async (data: { assetId: string; quantity: number; buyPricePerUnit: number; notes?: string }) => {
-    const response = await apiClient.post('/api/v1/wallet/transactions', data);
+    const { assetId, ...rest } = data;
+    const response = await apiClient.post(`/api/v1/wallet/assets/${assetId}/transactions`, rest);
     return response.data;
   },
   getValuation: async () => {
     const response = await apiClient.get('/api/v1/wallet/valuation');
     return response.data;
+  },
+  updateTransaction: async (transactionId: string, data: { quantity: number; buyPricePerUnit: number; notes?: string }) => {
+    const response = await apiClient.put(`/api/v1/wallet/transactions/${transactionId}`, data);
+    return response.data;
+  },
+  deleteTransaction: async (transactionId: string) => {
+    await apiClient.delete(`/api/v1/wallet/transactions/${transactionId}`);
   }
 };
 

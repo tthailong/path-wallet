@@ -41,6 +41,7 @@ services:
       - SMTP_USERNAME=${SMTP_USERNAME}
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
     depends_on:
       - postgres-db
 
@@ -80,6 +81,8 @@ services:
     build:
       context: ./path-frontend
       dockerfile: Dockerfile
+      args:
+        - VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}
     container_name: path-frontend
     ports:
       - "3000:3000"

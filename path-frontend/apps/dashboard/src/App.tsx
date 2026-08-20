@@ -139,6 +139,15 @@ export default function App() {
         
         {activeTab === 'settings' && (
           <SettingsPage 
+            userProfile={userProfile}
+            onProfileUpdate={async () => {
+              try {
+                const profile = await authApi.getProfile();
+                setUserProfile(profile);
+              } catch (e) {
+                console.error(e);
+              }
+            }}
             onBackToDashboard={() => setActiveTab('dashboard')} 
             onLogout={handleLogout}
           />

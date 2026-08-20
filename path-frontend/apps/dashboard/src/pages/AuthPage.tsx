@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { authApi } from 'shared-api';
 
 interface AuthPageProps {
@@ -19,6 +19,50 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string>('');
+
+  useEffect(() => {
+    // Inject Turnstile script
+    const scriptId = 'cloudflare-turnstile-script';
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.defer = true;
+      document.body.appendChild(script);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'register' && !showVerify) {
+      const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+      if (!siteKey) {
+        console.warn("VITE_TURNSTILE_SITE_KEY environment variable is not defined");
+        return;
+      }
+      
+      const interval = setInterval(() => {
+        if ((window as any).turnstile) {
+          clearInterval(interval);
+          try {
+            (window as any).turnstile.render('#turnstile-container', {
+              sitekey: siteKey,
+              theme: 'dark',
+              callback: (token: string) => {
+                setCaptchaToken(token);
+              },
+            });
+          } catch (e) {
+            console.error("Turnstile render failed", e);
+          }
+        }
+      }, 100);
+      return () => clearInterval(interval);
+    } else {
+      setCaptchaToken('');
+    }
+  }, [activeTab, showVerify]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,10 +91,16 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (!captchaToken) {
+      setErrorMsg('Vui lòng hoàn thành xác minh CAPTCHA bảo mật.');
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      await authApi.register(email, password, fullName);
+      await authApi.register(email, password, fullName, captchaToken);
       setSuccessMsg('Đăng ký tài khoản thành công! Vui lòng nhập mã xác thực gửi qua Email.');
       setVerifyEmail(email);
       setShowVerify(true);
@@ -58,6 +108,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       console.error(e);
       const detail = e.response?.data?.message || 'Đăng ký thất bại. Email có thể đã được đăng ký.';
       setErrorMsg(detail);
+      // Reset captcha widget
+      if ((window as any).turnstile) {
+        (window as any).turnstile.reset('#turnstile-container');
+        setCaptchaToken('');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -325,6 +380,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       placeholder="Tối thiểu 6 ký tự"
                       className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                     />
+                  </div>
+
+                  {/* Turnstile Container */}
+                  <div className="flex justify-center py-2">
+                    <div id="turnstile-container" />
                   </div>
 
                   <button

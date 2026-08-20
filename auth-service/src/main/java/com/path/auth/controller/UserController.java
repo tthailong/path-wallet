@@ -32,4 +32,11 @@ public class UserController {
         UserProfileResponse response = userService.updateProfile(email, request);
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/profile/password-code")
+    public ResponseEntity<Void> sendPasswordUpdateCode(Principal principal) {
+        String email = principal.getName();
+        userService.sendPasswordUpdateCode(email);
+        return ResponseEntity.ok().build();
+    }
 }

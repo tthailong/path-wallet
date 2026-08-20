@@ -52,6 +52,13 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
   const [txBuyPrice, setTxBuyPrice] = useState<number>(80000000);
   const [txNotes, setTxNotes] = useState<string>('');
 
+  // Edit Transaction Modal State
+  const [isEditTxModalOpen, setIsEditTxModalOpen] = useState<boolean>(false);
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
+  const [editTxQuantity, setEditTxQuantity] = useState<number>(0);
+  const [editTxBuyPrice, setEditTxBuyPrice] = useState<number>(0);
+  const [editTxNotes, setEditTxNotes] = useState<string>('');
+
   const loadGoldPotsData = async () => {
     if (!userEmail) {
       setIsLoading(false);
@@ -265,6 +272,45 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
     }
   };
 
+  // Handle deleting a purchase transaction
+  const handleDeleteTx = async (txId: string) => {
+    if (!txId) return;
+    if (window.confirm('Bạn có chắc chắn muốn xóa giao dịch này? Số dư hũ sẽ được cập nhật lại.')) {
+      try {
+        await walletApi.deleteTransaction(txId);
+        await loadGoldPotsData();
+      } catch (err) {
+        console.error('Failed to delete transaction', err);
+      }
+    }
+  };
+
+  // Handle opening edit transaction modal
+  const openEditTxModal = (tx: TransactionDetail) => {
+    setEditingTxId(tx.transactionId);
+    setEditTxQuantity(tx.quantity);
+    setEditTxBuyPrice(tx.buyPricePerUnit);
+    setEditTxNotes(tx.notes || '');
+    setIsEditTxModalOpen(true);
+  };
+
+  // Handle saving transaction updates
+  const handleEditTransaction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTxId) return;
+    try {
+      await walletApi.updateTransaction(editingTxId, {
+        quantity: editTxQuantity,
+        buyPricePerUnit: editTxBuyPrice,
+        notes: editTxNotes
+      });
+      setIsEditTxModalOpen(false);
+      await loadGoldPotsData();
+    } catch (err) {
+      console.error('Failed to update transaction', err);
+    }
+  };
+
   // Total Summary Values
   const grandTotalMarketValue = pots.reduce((sum, p) => sum + p.marketValue, 0);
   const grandTotalCost = pots.reduce((sum, p) => sum + p.totalCost, 0);
@@ -391,9 +437,30 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
                     <span className="text-[11px] text-on-surface-variant/50 italic">Chưa có giao dịch mua nào.</span>
                   ) : (
                     pot.transactions.map((tx, idx) => (
-                      <div key={tx.transactionId || idx} className="flex justify-between items-center text-xs text-white border-b border-white/5 pb-1">
-                        <span>{tx.quantity} lượng</span>
-                        <span className="font-metric-primary text-on-surface-variant">@ {Number(tx.buyPricePerUnit).toLocaleString()} {pot.currency}</span>
+                      <div key={tx.transactionId || idx} className="flex justify-between items-center text-xs text-white border-b border-white/5 pb-1 group">
+                        <div>
+                          <div>
+                            <span>{tx.quantity} lượng</span>
+                            <span className="font-metric-primary text-on-surface-variant ml-2">@ {Number(tx.buyPricePerUnit).toLocaleString()} {pot.currency}</span>
+                          </div>
+                          {tx.notes && <span className="text-[10px] text-white/40 block">Ghi chú: {tx.notes}</span>}
+                        </div>
+                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => openEditTxModal(tx)}
+                            className="text-white/60 hover:text-metallic-gold transition-colors"
+                            title="Sửa giao dịch"
+                          >
+                            <span className="material-symbols-outlined text-xs">edit</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteTx(tx.transactionId)}
+                            className="text-white/60 hover:text-rose-400 transition-colors"
+                            title="Xóa giao dịch"
+                          >
+                            <span className="material-symbols-outlined text-xs">delete</span>
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}
@@ -676,6 +743,50 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
 
               <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
                 <button type="button" onClick={() => setIsEditPotModalOpen(false)} className="px-3 py-1.5 text-white bg-white/10 rounded">Hủy</button>
+                <button type="submit" className="px-4 py-1.5 bg-gold-gradient text-bg-canvas font-bold rounded">Lưu Thay Đổi</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Edit Transaction Dialog */}
+      {isEditTxModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="metal-panel w-full max-w-md p-6 rounded-xl border border-white/10 shadow-2xl">
+            <h2 className="text-white font-bold mb-4 font-headline-dashboard">Chỉnh Sửa Giao Dịch Vàng</h2>
+            <form onSubmit={handleEditTransaction} className="space-y-4 text-xs">
+              <div>
+                <label className="text-[#94A3B8] font-label-ui block mb-1">Số lượng (Lượng)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={editTxQuantity}
+                  onChange={e => setEditTxQuantity(parseFloat(e.target.value) || 0)}
+                  className="w-full bg-black/60 border border-white/10 rounded p-2 text-white outline-none focus:border-metallic-gold"
+                />
+              </div>
+              <div>
+                <label className="text-[#94A3B8] font-label-ui block mb-1">Giá Mua Mới / 1 Lượng (VND)</label>
+                <input
+                  type="number"
+                  required
+                  value={editTxBuyPrice}
+                  onChange={e => setEditTxBuyPrice(parseFloat(e.target.value) || 0)}
+                  className="w-full bg-black/60 border border-white/10 rounded p-2 text-white outline-none focus:border-metallic-gold"
+                />
+              </div>
+              <div>
+                <label className="text-[#94A3B8] font-label-ui block mb-1">Ghi chú (Tùy chọn)</label>
+                <input
+                  type="text"
+                  value={editTxNotes}
+                  onChange={e => setEditTxNotes(e.target.value)}
+                  className="w-full bg-black/60 border border-white/10 rounded p-2 text-white outline-none focus:border-metallic-gold"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button type="button" onClick={() => setIsEditTxModalOpen(false)} className="px-3 py-1.5 text-white bg-white/10 rounded">Hủy</button>
                 <button type="submit" className="px-4 py-1.5 bg-gold-gradient text-bg-canvas font-bold rounded">Lưu Thay Đổi</button>
               </div>
             </form>

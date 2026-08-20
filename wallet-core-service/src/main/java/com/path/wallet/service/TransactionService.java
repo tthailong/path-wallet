@@ -57,10 +57,34 @@ public class TransactionService {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new IllegalArgumentException("Transaction not found with ID: " + transactionId));
 
+        Asset asset = transaction.getAsset();
+        if (!asset.getBlock().getUser().getEmail().equals(email)) {
+            throw new SecurityException("Unauthorized access to transaction");
+        }
+
+        if (asset.getTransactions() != null) {
+            asset.getTransactions().removeIf(t -> t.getTransactionId().equals(transactionId));
+        }
+
+        transactionRepository.delete(transaction);
+    }
+
+    @Transactional
+    public Transaction updateTransaction(UUID transactionId, TransactionRequest request, String email) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new IllegalArgumentException("Transaction not found with ID: " + transactionId));
+
         if (!transaction.getAsset().getBlock().getUser().getEmail().equals(email)) {
             throw new SecurityException("Unauthorized access to transaction");
         }
 
-        transactionRepository.delete(transaction);
+        transaction.setQuantity(request.getQuantity());
+        transaction.setBuyPricePerUnit(request.getBuyPricePerUnit());
+        if (request.getPurchaseDate() != null) {
+            transaction.setPurchaseDate(request.getPurchaseDate());
+        }
+        transaction.setNotes(request.getNotes());
+
+        return transactionRepository.save(transaction);
     }
 }

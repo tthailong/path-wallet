@@ -16,7 +16,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
   // Layout mode state
   const [editMode, setEditMode] = useState<boolean>(false);
   const [sizePreset, setSizePreset] = useState<'small' | 'large'>('small');
-  
+
   // Searching and filtering
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -84,7 +84,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
         if (isPLTrend) {
           label = 'Loại tài sản:';
           value = 'Tổng tài sản';
-          
+
           if (globalValuation && globalValuation.length > 0) {
             const first = globalValuation[0];
             const roi = first.roiPercentage || 0;
@@ -102,7 +102,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
             if (valuation) {
               const currentVal = valuation.currentValue || 0;
               const roi = valuation.roiPercentage || 0;
-              
+
               if (b.currency === 'GOLD_TAEL') {
                 value = `${currentVal.toLocaleString()} lượng`;
               } else {
@@ -126,7 +126,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           } else if (b.title.toLowerCase().includes('nắm giữ') || b.title.toLowerCase().includes('tỷ giá')) {
             label = 'Tỷ giá mua:';
           } else {
-            label = 'Giá trực tiếp:';
+            label = 'Giá trị hiện tại:';
           }
         }
 
@@ -243,7 +243,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           }
         }
       }
-      
+
       await loadDashboardData();
     } catch (err) {
       console.error("Scraping and logging rates failed", err);
@@ -257,7 +257,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
   });
 
   // Filter active blocks rendered in the grid canvas based on search input
-  const filteredActiveBlocks = activeBlocks.filter(b => 
+  const filteredActiveBlocks = activeBlocks.filter(b =>
     b.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     b.value.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -367,8 +367,8 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
     if (!targetBlock) return;
 
     const isMobile = window.innerWidth < 640;
-    const initialRowSpan = isMobile 
-      ? (targetBlock.mobileRowSpan || targetBlock.rowSpan || 1) 
+    const initialRowSpan = isMobile
+      ? (targetBlock.mobileRowSpan || targetBlock.rowSpan || 1)
       : (targetBlock.rowSpan || 1);
 
     setResizingId(id);
@@ -548,27 +548,27 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
   return (
     <div className="flex-1 overflow-y-auto p-4 pb-28 md:p-canvas-padding custom-scrollbar relative flex flex-col">
       {/* WebGL Background Gradient Hint */}
-      <div 
-        aria-hidden="true" 
-        className="absolute inset-0 opacity-10 pointer-events-none mix-blend-screen" 
-        style={{ background: 'radial-gradient(circle at top right, rgba(212, 175, 55, 0.1), transparent 50%)' }} 
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-10 pointer-events-none mix-blend-screen"
+        style={{ background: 'radial-gradient(circle at top right, rgba(212, 175, 55, 0.1), transparent 50%)' }}
       />
 
       {/* Controls Toolbar (Search and Sửa/Khóa/Làm Mới) */}
-      <section 
-        aria-label="Công cụ điều khiển" 
+      <section
+        aria-label="Công cụ điều khiển"
         className="mb-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 glass-panel p-2 md:p-3 rounded-lg shadow-lg md:px-4 z-10"
       >
         {/* Search Bar - Kept on left */}
         <div className="relative flex-1 group max-w-lg">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/60 text-[18px] group-focus-within:text-metallic-gold transition-colors">search</span>
-          <input 
-            type="text" 
+          <input
+            type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm kiếm tài sản..." 
-            className="w-full bg-white/5 backdrop-blur-md border border-white/10 rounded-lg pl-10 pr-4 py-1.5 text-white font-metric-primary text-[13px] placeholder:text-on-surface-variant/50 outline-none transition-all focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold/50 shadow-[inset_0_1px_2px_rgba(255,255,255,0.05)]" 
-            aria-label="Tìm kiếm tài sản" 
+            placeholder="Tìm kiếm tài sản..."
+            className="w-full bg-white/5 backdrop-blur-md border border-white/10 rounded-lg pl-10 pr-4 py-1.5 text-white font-metric-primary text-[13px] placeholder:text-on-surface-variant/50 outline-none transition-all focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold/50 shadow-[inset_0_1px_2px_rgba(255,255,255,0.05)]"
+            aria-label="Tìm kiếm tài sản"
           />
         </div>
 
@@ -576,22 +576,20 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
         <div className="flex flex-wrap items-center gap-2 justify-end">
           {/* Large/Small presets for addition sizing */}
           <div aria-label="Kích thước lưới" className="flex bg-black/40 rounded-lg p-1 border border-white/5 bg-surface-container-low" role="radiogroup">
-            <button 
-              aria-checked={sizePreset === 'small'} 
+            <button
+              aria-checked={sizePreset === 'small'}
               onClick={() => setSizePreset('small')}
-              className={`px-3 py-1 rounded-md text-[10px] md:text-[11px] font-bold transition-all ${
-                sizePreset === 'small' ? 'bg-gold-gradient text-bg-canvas shadow-sm' : 'text-on-surface-variant hover:text-white'
-              }`} 
+              className={`px-3 py-1 rounded-md text-[10px] md:text-[11px] font-bold transition-all ${sizePreset === 'small' ? 'bg-gold-gradient text-bg-canvas shadow-sm' : 'text-on-surface-variant hover:text-white'
+                }`}
               role="radio"
             >
               Nhỏ
             </button>
-            <button 
-              aria-checked={sizePreset === 'large'} 
+            <button
+              aria-checked={sizePreset === 'large'}
               onClick={() => setSizePreset('large')}
-              className={`px-3 py-1 rounded-md text-[10px] md:text-[11px] font-bold transition-all ${
-                sizePreset === 'large' ? 'bg-gold-gradient text-bg-canvas shadow-sm' : 'text-on-surface-variant hover:text-white'
-              }`} 
+              className={`px-3 py-1 rounded-md text-[10px] md:text-[11px] font-bold transition-all ${sizePreset === 'large' ? 'bg-gold-gradient text-bg-canvas shadow-sm' : 'text-on-surface-variant hover:text-white'
+                }`}
               role="radio"
             >
               Lớn
@@ -599,7 +597,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           </div>
 
           {/* Add Catalog Block Button */}
-          <button 
+          <button
             onClick={handleAddSelectedBlock}
             className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
           >
@@ -608,7 +606,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           </button>
 
           {/* Delete Catalog Block Button */}
-          <button 
+          <button
             onClick={handleRemoveSelectedBlock}
             className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
           >
@@ -617,24 +615,22 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           </button>
 
           {/* Reload Button */}
-          <button 
+          <button
             onClick={() => handleReload(() => performScrapeAndLog(catalogBlocks))}
-            className={`bg-[#1E2023] border border-white/10 text-white w-[30px] md:w-[32px] h-[30px] md:h-[32px] rounded hover:bg-white/5 transition-all flex items-center justify-center shadow-md ${
-              isRefreshing ? 'opacity-50 pointer-events-none' : ''
-            }`}
-            title="Làm mới giá trực tiếp"
+            className={`bg-[#1E2023] border border-white/10 text-white w-[30px] md:w-[32px] h-[30px] md:h-[32px] rounded hover:bg-white/5 transition-all flex items-center justify-center shadow-md ${isRefreshing ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            title="Cập nhật giá hiện tại"
           >
             <span className="material-symbols-outlined text-[16px] md:text-[18px]">refresh</span>
           </button>
 
           {/* Edit Layout Mode toggle */}
-          <button 
+          <button
             onClick={() => setEditMode(!editMode)}
-            className={`flex items-center gap-1.5 border px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-colors shadow-md ${
-              editMode 
-                ? 'bg-gold-gradient text-bg-canvas border-metallic-gold shadow-md' 
+            className={`flex items-center gap-1.5 border px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-colors shadow-md ${editMode
+                ? 'bg-gold-gradient text-bg-canvas border-metallic-gold shadow-md'
                 : 'bg-[#1E2023] border-white/10 text-white hover:bg-white/5'
-            }`}
+              }`}
           >
             <span className="material-symbols-outlined text-sm">settings</span>
             <span>{editMode ? 'Đang chỉnh sửa' : 'Chỉnh sửa'}</span>
@@ -650,11 +646,10 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
             <button
               key={tab}
               onClick={() => setCatalogTab(tab)}
-              className={`px-4 py-2 border-b-2 font-block-header text-[12px] md:text-[13px] whitespace-nowrap transition-all ${
-                catalogTab === tab 
-                  ? 'border-metallic-gold font-bold' 
+              className={`px-4 py-2 border-b-2 font-block-header text-[12px] md:text-[13px] whitespace-nowrap transition-all ${catalogTab === tab
+                  ? 'border-metallic-gold font-bold'
                   : 'border-transparent text-on-surface-variant opacity-75 hover:opacity-100 hover:border-white/10'
-              }`}
+                }`}
             >
               {catalogTab === tab ? (
                 <span className="text-transparent bg-clip-text bg-gold-gradient">
@@ -676,11 +671,10 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
               <button
                 key={item.id}
                 onClick={() => setSelectedCatalogBlock(item)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all relative ${
-                  selected 
-                    ? 'bg-gold-gradient text-bg-canvas border-metallic-gold shadow-lg scale-105 z-10' 
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all relative ${selected
+                    ? 'bg-gold-gradient text-bg-canvas border-metallic-gold shadow-lg scale-105 z-10'
                     : 'bg-black/60 border-white/10 text-on-surface-variant hover:bg-white/5 hover:text-white'
-                }`}
+                  }`}
               >
                 <span className={`w-2 h-2 rounded-full ${active ? 'bg-emerald-400' : 'bg-white/20'}`} />
                 <span>{item.title}</span>
@@ -704,7 +698,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           Chưa có khối hiển thị nào. Chọn từ danh mục phía trên để hiện khối.
         </div>
       ) : (
-        <div 
+        <div
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 md:gap-4 auto-rows-[140px] relative z-10"
           style={{ contentVisibility: 'auto' }}
           onDragOver={handleGridDragOver}
@@ -727,7 +721,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
 
       {/* Add New Custom Block Dialog */}
       {isAddModalOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
@@ -738,20 +732,20 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
             <form onSubmit={handleCreateCustomBlock} className="space-y-4">
               <div className="space-y-1">
                 <label className="font-label-ui text-[#94A3B8] block" htmlFor="new-title">Tên khối</label>
-                <input 
+                <input
                   id="new-title"
-                  type="text" 
+                  type="text"
                   required
                   value={newBlockTitle}
                   onChange={(e) => setNewBlockTitle(e.target.value)}
-                  placeholder="Ví dụ: Vàng DOJI" 
+                  placeholder="Ví dụ: Vàng DOJI"
                   className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="font-label-ui text-[#94A3B8] block" htmlFor="new-category">Danh mục</label>
-                <select 
+                <select
                   id="new-category"
                   value={newBlockCategory}
                   onChange={(e) => setNewBlockCategory(e.target.value as any)}
@@ -766,7 +760,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
 
               <div className="space-y-1">
                 <label className="font-label-ui text-[#94A3B8] block" htmlFor="new-currency">Tiền tệ</label>
-                <select 
+                <select
                   id="new-currency"
                   value={newBlockCurrency}
                   onChange={(e) => setNewBlockCurrency(e.target.value as CurrencyType)}
@@ -781,38 +775,38 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
 
               <div className="space-y-1">
                 <label className="font-label-ui text-[#94A3B8] block" htmlFor="new-url">URL nguồn (Tùy chọn)</label>
-                <input 
+                <input
                   id="new-url"
-                  type="url" 
+                  type="url"
                   value={newBlockUrl}
                   onChange={(e) => setNewBlockUrl(e.target.value)}
-                  placeholder="https://example.com/rates" 
+                  placeholder="https://example.com/rates"
                   className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="font-label-ui text-[#94A3B8] block" htmlFor="new-selector">CSS Selector (Tùy chọn)</label>
-                <input 
+                <input
                   id="new-selector"
-                  type="text" 
+                  type="text"
                   value={newBlockSelector}
                   onChange={(e) => setNewBlockSelector(e.target.value)}
-                  placeholder="#price-box" 
+                  placeholder="#price-box"
                   className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                 />
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setIsAddModalOpen(false)}
                   className="bg-white/10 border border-white/15 text-white font-semibold text-xs px-4 py-2 rounded hover:bg-white/20 transition-colors"
                 >
                   Hủy
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="bg-gold-gradient text-bg-canvas font-bold text-xs px-5 py-2 rounded shadow-md hover:brightness-110 transition-all"
                 >
                   Tạo khối

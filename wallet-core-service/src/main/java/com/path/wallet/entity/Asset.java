@@ -45,6 +45,10 @@ public class Asset {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @OneToMany(mappedBy = "asset", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @Builder.Default
+    private java.util.List<Transaction> transactions = new java.util.ArrayList<>();
+
     @PrePersist
     protected void onCreate() {
         if (this.assetId == null) {
