@@ -58,120 +58,16 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
     return 'Tiền mặt';
   };
 
-  const seedAdminData = async () => {
-    try {
-      // 1. Gold SJC Block
-      const blockSjc = await walletApi.createBlock({
-        title: 'Vàng SJC (lượng)',
-        currency: 'VND',
-        scrapeTargetUrl: 'https://sjc.com.vn/xml/tygiagold.xml',
-        gridX: 0,
-        gridY: 0,
-        gridW: 8,
-        gridH: 2
-      });
-      const assetSjc = await walletApi.createAsset(blockSjc.blockId, {
-        assetName: 'Vàng SJC (lượng)',
-        assetCategory: 'GOLD',
-        latestScrapedPrice: 85500000
-      });
-      await walletApi.createTransaction({
-        assetId: assetSjc.assetId,
-        quantity: 1.0,
-        buyPricePerUnit: 76000000,
-        notes: 'Khởi tạo mặc định'
-      });
-      const sjcPrices = [80000000, 75000000, 85000000, 60000000, 65000000, 40000000, 45000000, 20000000, 85500000];
-      for (const price of sjcPrices) {
-        await walletApi.logPrice(assetSjc.assetId, price);
-      }
 
-      // 2. Cash VND Block
-      const blockVnd = await walletApi.createBlock({
-        title: 'Tiền mặt VND',
-        currency: 'VND',
-        gridX: 8,
-        gridY: 0,
-        gridW: 4,
-        gridH: 1
-      });
-      const assetVnd = await walletApi.createAsset(blockVnd.blockId, {
-        assetName: 'Tiền mặt VND',
-        assetCategory: 'CASH',
-        latestScrapedPrice: 1.0
-      });
-      await walletApi.createTransaction({
-        assetId: assetVnd.assetId,
-        quantity: 250000000.0,
-        buyPricePerUnit: 1.0,
-        notes: 'Khởi tạo mặc định'
-      });
-      const vndPrices = [250000000, 250000000];
-      for (const price of vndPrices) {
-        await walletApi.logPrice(assetVnd.assetId, price);
-      }
-
-      // 3. Forex USD Block
-      const blockUsd = await walletApi.createBlock({
-        title: 'Nắm giữ USD',
-        currency: 'USD',
-        scrapeTargetUrl: 'https://open.er-api.com/v6/latest/USD',
-        gridX: 0,
-        gridY: 2,
-        gridW: 4,
-        gridH: 2
-      });
-      const assetUsd = await walletApi.createAsset(blockUsd.blockId, {
-        assetName: 'Nắm giữ USD',
-        assetCategory: 'FOREX',
-        latestScrapedPrice: 25400
-      });
-      await walletApi.createTransaction({
-        assetId: assetUsd.assetId,
-        quantity: 10000.0,
-        buyPricePerUnit: 24630.0,
-        notes: 'Khởi tạo mặc định'
-      });
-      const usdPrices = [24000, 24300, 24100, 24500, 24900, 25100, 25400];
-      for (const price of usdPrices) {
-        await walletApi.logPrice(assetUsd.assetId, price);
-      }
-
-      // 4. Trend Block
-      const blockPl = await walletApi.createBlock({
-        title: 'Xu hướng P/L',
-        currency: 'VND',
-        gridX: 4,
-        gridY: 2,
-        gridW: 4,
-        gridH: 1
-      });
-      const assetPl = await walletApi.createAsset(blockPl.blockId, {
-        assetName: 'Tiền mặt VND',
-        assetCategory: 'CASH',
-        latestScrapedPrice: 1.0
-      });
-      await walletApi.logPrice(assetPl.assetId, 1.0);
-
-      // Save default admin active blocks order
-      const visibleIds = [blockSjc.blockId, blockVnd.blockId, blockUsd.blockId, blockPl.blockId];
-      localStorage.setItem(`path_visible_block_ids_${userEmail}`, JSON.stringify(visibleIds));
-    } catch (err) {
-      console.error("Failed to seed admin user blocks", err);
-    }
-  };
 
   const loadDashboardData = async () => {
-    if (!userEmail) return;
+    if (!userEmail) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       let blocks = await walletApi.getBlocks();
-      
-      // Auto-seeding only for admin@path.com if 0 blocks exist
-      if (blocks.length === 0 && userEmail === 'admin@path.com') {
-        await seedAdminData();
-        blocks = await walletApi.getBlocks();
-      }
 
       const formattedBlocks: BlockConfig[] = [];
       const globalValuation = await walletApi.getValuation();
@@ -298,8 +194,15 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
 
   const performScrapeAndLog = async (blocks: BlockConfig[]) => {
     try {
-      const goldData = await scraperApi.scrapeGold();
-      const forexData = await scraperApi.scrapeForex();
+      const goldData = await scraperApi.scrapeGold(
+        'https://sjc.com.vn/GoldPrice/Services/PriceService.ashx',
+        'https://giavang.pnj.com.vn/',
+        'Vàng SJC 1L',
+        'Hồ Chí Minh',
+        'Vàng nhẫn SJC',
+        'Hồ Chí Minh'
+      );
+      const forexData = await scraperApi.scrapeForex('https://open.er-api.com/v6/latest/USD');
 
       for (const b of blocks) {
         const assets = await walletApi.getAssets(b.id);
@@ -308,7 +211,20 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           const name = asset.assetName.toLowerCase();
           const category = asset.assetCategory;
 
-          if (category === 'GOLD' || name.includes('sjc') || name.includes('pnj')) {
+          if (b.scrapeTargetUrl && b.customSelector) {
+            try {
+              const res = await scraperApi.scrapeCustom(b.scrapeTargetUrl, b.customSelector);
+              if (res && res.extracted_text) {
+                const cleanedText = res.extracted_text.replace(/[^\d.,]/g, '').replace(/,/g, '');
+                const price = parseFloat(cleanedText);
+                if (!isNaN(price) && price > 0) {
+                  priceToLog = price;
+                }
+              }
+            } catch (err) {
+              console.warn(`Failed custom scrape for block ${b.title}:`, err);
+            }
+          } else if (category === 'GOLD' || name.includes('sjc') || name.includes('pnj')) {
             if (name.includes('sjc')) {
               priceToLog = goldData.sjc_sell || goldData.sjc_buy || 85500000;
             } else if (name.includes('pnj')) {
@@ -685,7 +601,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           {/* Add Catalog Block Button */}
           <button 
             onClick={handleAddSelectedBlock}
-            className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 py-1.5 rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
+            className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
           >
             <span className="material-symbols-outlined text-sm">visibility</span>
             Hiện thẻ
@@ -694,7 +610,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           {/* Delete Catalog Block Button */}
           <button 
             onClick={handleRemoveSelectedBlock}
-            className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 py-1.5 rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
+            className="bg-[#1E2023] border border-white/10 hover:bg-white/5 text-white px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-all flex items-center gap-1.5 shadow-md"
           >
             <span className="material-symbols-outlined text-sm">visibility_off</span>
             Ẩn thẻ
@@ -703,7 +619,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           {/* Reload Button */}
           <button 
             onClick={() => handleReload(() => performScrapeAndLog(catalogBlocks))}
-            className={`bg-[#1E2023] border border-white/10 text-white px-3 py-1.5 rounded hover:bg-white/5 transition-all flex items-center justify-center ${
+            className={`bg-[#1E2023] border border-white/10 text-white w-[30px] md:w-[32px] h-[30px] md:h-[32px] rounded hover:bg-white/5 transition-all flex items-center justify-center shadow-md ${
               isRefreshing ? 'opacity-50 pointer-events-none' : ''
             }`}
             title="Làm mới giá trực tiếp"
@@ -714,7 +630,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           {/* Edit Layout Mode toggle */}
           <button 
             onClick={() => setEditMode(!editMode)}
-            className={`flex items-center gap-1.5 border px-3 py-1.5 rounded font-bold text-[11px] md:text-[12px] transition-colors ${
+            className={`flex items-center gap-1.5 border px-3 h-[30px] md:h-[32px] rounded font-bold text-[11px] md:text-[12px] transition-colors shadow-md ${
               editMode 
                 ? 'bg-gold-gradient text-bg-canvas border-metallic-gold shadow-md' 
                 : 'bg-[#1E2023] border-white/10 text-white hover:bg-white/5'
@@ -724,14 +640,6 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
             <span>{editMode ? 'Đang chỉnh sửa' : 'Chỉnh sửa'}</span>
           </button>
 
-          {/* Create Completely New block modal button */}
-          <button 
-            onClick={() => setIsAddModalOpen(true)}
-            className="bg-gradient-to-br from-[#8B0000] via-[#4F0000] to-[#200000] border border-[#8B0000]/40 hover:from-[#A00000] hover:to-[#300000] px-3 py-1.5 rounded font-bold text-[11px] md:text-[12px] transition-all shadow-[inset_0_1px_1px_rgba(255,255,255,0.1),_0_4px_6px_rgba(0,0,0,0.4)] flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-sm text-transparent bg-clip-text bg-gold-gradient">create_new_folder</span>
-            <span className="text-transparent bg-clip-text bg-gold-gradient">Tạo mới</span>
-          </button>
         </div>
       </section>
 
@@ -793,7 +701,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
         </div>
       ) : filteredActiveBlocks.length === 0 ? (
         <div className="flex-1 flex items-center justify-center py-20 text-on-surface-variant font-block-header relative z-10 border border-white/5 bg-white/5 backdrop-blur-md rounded-xl">
-          Chưa có khối hiển thị nào. Bấm "Tạo mới" hoặc chọn từ danh mục để hiện khối.
+          Chưa có khối hiển thị nào. Chọn từ danh mục phía trên để hiện khối.
         </div>
       ) : (
         <div 

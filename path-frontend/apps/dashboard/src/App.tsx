@@ -32,7 +32,7 @@ export default function App() {
         setUserProfile(profile);
       } catch (e: any) {
         console.error("Failed to fetch user profile", e);
-        if (e.response?.status === 401) {
+        if (e.response) {
           localStorage.removeItem('path_token');
           setToken(null);
           setUserProfile(null);
@@ -124,11 +124,17 @@ export default function App() {
         )}
         
         {activeTab === 'gold' && (
-          <GoldPage onBackToDashboard={() => setActiveTab('dashboard')} />
+          <GoldPage 
+            userEmail={userProfile?.email || null} 
+            onBackToDashboard={() => setActiveTab('dashboard')} 
+          />
         )}
         
         {activeTab === 'cash' && (
-          <CashPage onBackToDashboard={() => setActiveTab('dashboard')} />
+          <CashPage 
+            userEmail={userProfile?.email || null} 
+            onBackToDashboard={() => setActiveTab('dashboard')} 
+          />
         )}
         
         {activeTab === 'settings' && (

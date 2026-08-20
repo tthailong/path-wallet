@@ -101,11 +101,27 @@ export const walletApi = {
 
 // Scraper API client
 export const scraperApi = {
-  scrapeGold: async (sjcUrl?: string, pnjUrl?: string) => {
-    const response = await apiClient.get('/api/v1/scrape/gold', { params: { sjc_url: sjcUrl, pnj_url: pnjUrl } });
+  scrapeGold: async (
+    sjcUrl: string,
+    pnjUrl: string,
+    sjcKeyword: string,
+    sjcLocation: string,
+    pnjKeyword: string,
+    pnjLocation: string
+  ) => {
+    const response = await apiClient.get('/api/v1/scrape/gold', {
+      params: {
+        sjc_url: sjcUrl,
+        pnj_url: pnjUrl,
+        sjc_keyword: sjcKeyword,
+        sjc_location: sjcLocation,
+        pnj_keyword: pnjKeyword,
+        pnj_location: pnjLocation
+      }
+    });
     return response.data;
   },
-  scrapeForex: async (forexUrl?: string) => {
+  scrapeForex: async (forexUrl: string) => {
     const response = await apiClient.get('/api/v1/scrape/forex', { params: { forex_url: forexUrl } });
     return response.data;
   },
