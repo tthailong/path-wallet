@@ -21,8 +21,8 @@ services:
     container_name: path-scraper-service
     ports:
       - "8000:8000"
-    environment:
-      - PORT=8000
+    env_file:
+      - ./scraper-engine-service/.env
 
   # Auth Service (Java Spring Boot, Port 8081)
   auth-service:
@@ -31,17 +31,12 @@ services:
     container_name: path-auth-service
     ports:
       - "8081:8081"
+    env_file:
+      - ./auth-service/.env
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/path_wallet
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
-      - JWT_SECRET=${JWT_SECRET}
-      - SMTP_HOST=${SMTP_HOST}
-      - SMTP_PORT=${SMTP_PORT}
-      - SMTP_USERNAME=${SMTP_USERNAME}
-      - SMTP_PASSWORD=${SMTP_PASSWORD}
-      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL}
-      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
     depends_on:
       - postgres-db
 
@@ -52,11 +47,12 @@ services:
     container_name: path-wallet-service
     ports:
       - "8083:8083"
+    env_file:
+      - ./wallet-core-service/.env
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/path_wallet
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres
-      - JWT_SECRET=${JWT_SECRET}
     depends_on:
       - postgres-db
 
@@ -67,6 +63,8 @@ services:
     container_name: path-api-gateway
     ports:
       - "8080:8080"
+    env_file:
+      - ./api-gateway/.env
     environment:
       - AUTH_SERVICE_URL=http://auth-service:8081
       - WALLET_SERVICE_URL=http://wallet-core-service:8083
@@ -82,7 +80,8 @@ services:
       context: ./path-frontend
       dockerfile: Dockerfile
       args:
-        - VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY}
+        - VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
+        - VITE_API_GATEWAY_URL=${VITE_API_GATEWAY_URL:-http://localhost:8080}
     container_name: path-frontend
     ports:
       - "3000:3000"
