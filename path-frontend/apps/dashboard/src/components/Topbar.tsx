@@ -2,10 +2,11 @@
 
 interface TopbarProps {
   lastUpdated: string;
+  userProfile?: { fullName: string; email: string } | null;
   onProfileClick?: () => void;
 }
 
-export default function Topbar({ lastUpdated, onProfileClick }: TopbarProps) {
+export default function Topbar({ lastUpdated, userProfile, onProfileClick }: TopbarProps) {
   return (
     <header 
       className="h-header-height w-full sticky top-0 z-40 border-b flex justify-between items-center px-4 md:px-canvas-padding shadow-sm shrink-0" 
@@ -16,19 +17,31 @@ export default function Topbar({ lastUpdated, onProfileClick }: TopbarProps) {
       }}
     >
       <div className="flex items-center gap-3">
-        {/* Mobile User Profile Circle */}
+        {/* Mobile User Profile Card */}
         <button 
           onClick={onProfileClick}
           aria-label="Thông tin người dùng"
-          className="md:hidden w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition-transform"
-          style={{
-            background: 'radial-gradient(circle at 30% 30%, rgb(255, 250, 205) 0%, rgb(212, 175, 55) 60%, rgb(170, 124, 17) 100%)',
-            boxShadow: 'rgba(0, 0, 0, 0.3) 0px 2px 4px, rgba(255, 255, 255, 0.4) 0px 1px 1px inset'
-          }}
+          className="md:hidden flex items-center gap-3 bg-white/5 backdrop-blur-md p-2 rounded-lg border border-white/15 shadow-md hover:bg-white/10 active:scale-95 transition-all text-left"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-bg-canvas text-[18px]">person</span>
+          <div
+            className="w-8 h-8 rounded-full bg-gold-gradient flex items-center justify-center shrink-0"
+            style={{
+              background: 'radial-gradient(circle at 30% 30%, rgb(255, 250, 205) 0%, rgb(212, 175, 55) 60%, rgb(170, 124, 17) 100%)',
+              boxShadow: 'rgba(0, 0, 0, 0.3) 0px 2px 4px, rgba(255, 255, 255, 0.4) 0px 1px 1px inset'
+            }}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-bg-canvas text-[18px]">person</span>
+          </div>
+          <div className="min-w-0 pr-1">
+            <p className="font-block-header text-[12px] text-white font-bold truncate leading-tight">
+              {userProfile?.fullName || 'Admin Path'}
+            </p>
+            <p className="font-label-ui text-[10px] text-on-surface-variant truncate leading-none mt-0.5">
+              {userProfile?.email || 'admin@path.com'}
+            </p>
+          </div>
         </button>
-        <h1 className="font-headline-dashboard text-on-surface truncate">Bảng điều khiển</h1>
+        <h1 className="hidden md:block font-headline-dashboard text-on-surface truncate">Bảng điều khiển</h1>
       </div>
       <div className="flex items-center gap-2 md:gap-6">
         {/* Status Pills */}

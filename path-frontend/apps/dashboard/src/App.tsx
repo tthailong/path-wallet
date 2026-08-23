@@ -112,7 +112,7 @@ export default function App() {
         className="md:ml-sidebar-width flex-1 flex flex-col h-[calc(100vh-60px)] md:h-full bg-bg-frame relative w-full overflow-hidden"
       >
         {/* Top App Bar component */}
-        <Topbar lastUpdated={lastUpdated} onProfileClick={() => setActiveTab('settings')} />
+        <Topbar lastUpdated={lastUpdated} userProfile={userProfile} onProfileClick={() => setActiveTab('settings')} />
 
         {/* Tab Routing Manager */}
         {activeTab === 'dashboard' && (
