@@ -37,7 +37,7 @@ export default function Topbar({ lastUpdated, userProfile, onProfileClick }: Top
               {userProfile?.fullName || 'Admin Path'}
             </p>
             <p className="font-label-ui text-[10px] text-on-surface-variant truncate leading-none mt-0.5">
-              {userProfile?.email || 'admin@path.com'}
+              {userProfile?.email || 'nguyenvana@gmail.com'}
             </p>
           </div>
         </button>

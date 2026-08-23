@@ -139,11 +139,6 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     }
   };
 
-  const fillQuickCredentials = () => {
-    setEmail('admin@path.com');
-    setPassword('admin123');
-    setErrorMsg(null);
-  };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-bg-canvas relative overflow-hidden px-4">
@@ -292,7 +287,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@path.com"
+                      placeholder="nguyenvana@gmail.com"
                       className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                     />
                   </div>
@@ -321,17 +316,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     <span>Đăng nhập hệ thống</span>
                   </button>
 
-                  {/* Dev Helper Credentials */}
-                  <div className="mt-6 pt-4 border-t border-white/5 text-center">
-                    <button
-                      type="button"
-                      onClick={fillQuickCredentials}
-                      className="text-[11px] text-metallic-gold/80 hover:text-metallic-gold underline transition-all flex items-center justify-center gap-1.5 mx-auto"
-                    >
-                      <span className="material-symbols-outlined text-[14px]">vpn_key</span>
-                      Nhanh: Dùng tài khoản Admin cục bộ
-                    </button>
-                  </div>
+
                 </form>
               ) : (
                 /* Register Form */
