@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -8,8 +8,8 @@ spring:
   cloud:
     gateway:
       httpclient:
-        connect-timeout: 60000
-        response-timeout: 60s
+        connect-timeout: 180000
+        response-timeout: 180s
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
       routes:
