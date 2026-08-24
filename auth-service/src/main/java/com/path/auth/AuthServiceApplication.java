@@ -17,16 +17,22 @@ public class AuthServiceApplication {
     @Bean
     public CommandLineRunner initDatabase(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         return args -> {
-            if (userRepository.findByEmail("admin@path.com").isEmpty()) {
-                User admin = User.builder()
-                        .email("admin@path.com")
-                        .fullName("Admin Path")
-                        .passwordHash(passwordEncoder.encode("admin123"))
-                        .enabled(true)
-                        .build();
-                userRepository.save(admin);
-                System.out.println("Default admin user (admin@path.com / admin123) seeded successfully.");
-            }
+            userRepository.findByEmail("admin@path.com").ifPresentOrElse(
+                    admin -> {
+                        admin.setPasswordHash(passwordEncoder.encode("@Dmin1234567"));
+                        userRepository.save(admin);
+                        System.out.println("Default admin user password updated to @Dmin1234567 successfully.");
+                    },
+                    () -> {
+                        User admin = User.builder()
+                                .email("admin@path.com")
+                                .fullName("Admin Path")
+                                .passwordHash(passwordEncoder.encode("@Dmin1234567"))
+                                .enabled(true)
+                                .build();
+                        userRepository.save(admin);
+                        System.out.println("Default admin user (admin@path.com / @Dmin1234567) seeded successfully.");
+                    });
         };
     }
 }

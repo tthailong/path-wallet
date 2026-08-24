@@ -10,6 +10,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   
   // Verification sub-view state
   const [showVerify, setShowVerify] = useState(false);
@@ -64,6 +65,10 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     }
   }, [activeTab, showVerify]);
 
+  useEffect(() => {
+    setShowPassword(false);
+  }, [activeTab]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -94,6 +99,12 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
     if (!captchaToken) {
       setErrorMsg('Vui lòng hoàn thành xác minh CAPTCHA bảo mật.');
+      return;
+    }
+
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{12,}$/;
+    if (!passwordRegex.test(password)) {
+      setErrorMsg('Mật khẩu phải có tối thiểu 12 ký tự, bao gồm ít nhất: 1 chữ hoa, 1 chữ thường, 1 chữ số và 1 ký tự đặc biệt.');
       return;
     }
 
@@ -296,15 +307,26 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     <label className="font-label-ui text-[#94A3B8] text-xs block" htmlFor="login-password">
                       Mật khẩu
                     </label>
-                    <input
-                      id="login-password"
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-black/60 border border-white/10 rounded-md pl-3 pr-10 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[20px] select-none block">
+                          {showPassword ? 'visibility' : 'visibility_off'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   <button
@@ -355,16 +377,30 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     <label className="font-label-ui text-[#94A3B8] text-xs block" htmlFor="reg-password">
                       Mật khẩu
                     </label>
-                    <input
-                      id="reg-password"
-                      type="password"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Tối thiểu 6 ký tự"
-                      className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
-                    />
+                    <div className="relative">
+                      <input
+                        id="reg-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={12}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-black/60 border border-white/10 rounded-md pl-3 pr-10 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-white transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[20px] select-none block">
+                          {showPassword ? 'visibility' : 'visibility_off'}
+                        </span>
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-[#94A3B8] mt-1 leading-normal">
+                      * Yêu cầu: tối thiểu 12 ký tự, ít nhất 1 chữ hoa, 1 chữ thường, 1 chữ số, 1 ký tự đặc biệt.
+                    </p>
                   </div>
 
                   {/* Turnstile Container */}

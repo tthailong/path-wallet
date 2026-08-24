@@ -73,8 +73,9 @@ export default function SettingsPage({
     // Validate password if changing
     const isChangingPassword = newPassword.length > 0;
     if (isChangingPassword) {
-      if (newPassword.length < 6) {
-        setErrorMsg('Mật khẩu mới phải có tối thiểu 6 ký tự.');
+      const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{12,}$/;
+      if (!passwordRegex.test(newPassword)) {
+        setErrorMsg('Mật khẩu mới phải có tối thiểu 12 ký tự, bao gồm ít nhất: 1 chữ hoa, 1 chữ thường, 1 chữ số và 1 ký tự đặc biệt.');
         return;
       }
       if (newPassword !== confirmPassword) {
@@ -212,7 +213,7 @@ export default function SettingsPage({
               <div className="space-y-4 border-t border-white/5 pt-4">
                 <div className="space-y-1.5">
                   <label className="font-label-ui text-[#94A3B8] text-xs block" htmlFor="settings-new-password">
-                    Mật khẩu mới (Tối thiểu 6 ký tự)
+                    Mật khẩu mới
                   </label>
                   <input
                     id="settings-new-password"
@@ -222,6 +223,9 @@ export default function SettingsPage({
                     placeholder="••••••••"
                     className="w-full bg-black/60 border border-white/10 rounded-md px-3 py-2 text-white font-input-text focus:border-metallic-gold focus:ring-1 focus:ring-metallic-gold outline-none"
                   />
+                  <p className="text-[10px] text-[#94A3B8] mt-1 leading-normal">
+                    * Yêu cầu: tối thiểu 12 ký tự, ít nhất 1 chữ hoa, 1 chữ thường, 1 chữ số, 1 ký tự đặc biệt.
+                  </p>
                 </div>
 
                 <div className="space-y-1.5">
