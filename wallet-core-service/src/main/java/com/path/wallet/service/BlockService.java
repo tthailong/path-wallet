@@ -1,9 +1,13 @@
 package com.path.wallet.service;
 
 import com.path.wallet.dto.BlockRequest;
+import com.path.wallet.entity.Asset;
 import com.path.wallet.entity.DashboardBlock;
 import com.path.wallet.entity.User;
+import com.path.wallet.repository.AssetRepository;
 import com.path.wallet.repository.DashboardBlockRepository;
+import com.path.wallet.repository.PriceHistoryRepository;
+import com.path.wallet.repository.TransactionRepository;
 import com.path.wallet.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -19,6 +23,9 @@ public class BlockService {
 
     private final DashboardBlockRepository blockRepository;
     private final UserRepository userRepository;
+    private final AssetRepository assetRepository;
+    private final TransactionRepository transactionRepository;
+    private final PriceHistoryRepository priceHistoryRepository;
 
     @Transactional(readOnly = true)
     public List<DashboardBlock> getBlocks(String email) {
@@ -74,6 +81,14 @@ public class BlockService {
 
         if (!block.getUser().getEmail().equals(email)) {
             throw new SecurityException("Unauthorized access to block");
+        }
+
+        // Find linked assets and clean up their histories / transactions
+        List<Asset> assets = assetRepository.findByBlock(block);
+        for (Asset asset : assets) {
+            transactionRepository.deleteAll(transactionRepository.findByAsset(asset));
+            priceHistoryRepository.deleteAll(priceHistoryRepository.findByAssetOrderByRecordedAtAsc(asset));
+            assetRepository.delete(asset);
         }
 
         blockRepository.delete(block);

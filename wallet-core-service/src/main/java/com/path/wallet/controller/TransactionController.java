@@ -39,4 +39,13 @@ public class TransactionController {
         transactionService.deleteTransaction(transactionId, principal.getName());
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/transactions/{transactionId}")
+    public ResponseEntity<Transaction> updateTransaction(
+            @PathVariable UUID transactionId,
+            @Valid @RequestBody TransactionRequest request,
+            Principal principal) {
+        Transaction tx = transactionService.updateTransaction(transactionId, request, principal.getName());
+        return ResponseEntity.ok(tx);
+    }
 }

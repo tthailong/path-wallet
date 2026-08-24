@@ -24,17 +24,62 @@ class CustomScrapeRequest(BaseModel):
     url: str
     selector: str
 
-def scrape_gold_source(url: str, headers: dict, result: dict):
+def strip_accents(text: str) -> str:
+    if not text:
+        return ""
+    import unicodedata
+    # Normalize to decomposition form to separate accents
+    normalized = unicodedata.normalize('NFKD', text)
+    # Filter out diacritic marks (non-spacing marks)
+    no_marks = "".join([c for c in normalized if not unicodedata.combining(c)])
+    # Convert manually for specific Vietnamese characters that NFKD doesn't decompose (like Đ, đ)
+    result = no_marks.replace("đ", "d").replace("Đ", "D")
+    return result
+
+def scrape_gold_source(
+    url: str,
+    headers: dict,
+    result: dict,
+    sjc_keyword: str,
+    sjc_location: str,
+    pnj_keyword: str,
+    pnj_location: str
+):
     try:
         r = requests.get(url, headers=headers, timeout=5)
         if r.status_code != 200:
             return
         
-        # Check Content-Type and structure to detect XML vs HTML
+        # Check Content-Type and structure to detect JSON vs XML vs HTML
         content_type = r.headers.get("Content-Type", "").lower()
         content_stripped = r.text.strip()
-        is_xml = "xml" in content_type or content_stripped.startswith("<?xml") or content_stripped.startswith("<xml")
+        is_json = "json" in content_type or (content_stripped.startswith("{") and content_stripped.endswith("}"))
+        is_xml = not is_json and ("xml" in content_type or content_stripped.startswith("<?xml") or content_stripped.startswith("<xml"))
         
+        if is_json:
+            data = r.json()
+            if "data" in data:
+                for item in data["data"]:
+                    type_name = (item.get("TypeName") or "").upper()
+                    branch = (item.get("BranchName") or "").upper()
+                    
+                    # Match SJC dynamically by sjc_keyword and sjc_location (accent-insensitive)
+                    if strip_accents(sjc_keyword).upper() in strip_accents(type_name).upper() and strip_accents(sjc_location).upper() in strip_accents(branch).upper():
+                        buy_val = item.get("BuyValue")
+                        sell_val = item.get("SellValue")
+                        if buy_val and sell_val:
+                            result["sjc_buy"] = buy_val
+                            result["sjc_sell"] = sell_val
+                            
+                    # Match PNJ dynamically by pnj_keyword and pnj_location (accent-insensitive)
+                    if strip_accents(pnj_keyword).upper() in strip_accents(type_name).upper() and strip_accents(pnj_location).upper() in strip_accents(branch).upper():
+                        buy_val = item.get("BuyValue")
+                        sell_val = item.get("SellValue")
+                        if buy_val and sell_val:
+                            result["pnj_buy"] = buy_val
+                            result["pnj_sell"] = sell_val
+            return
+
         if is_xml:
             root = ElementTree.fromstring(r.content)
             for item in root.findall(".//item"):
@@ -50,10 +95,10 @@ def scrape_gold_source(url: str, headers: dict, result: dict):
                         buy_clean = buy_f * 1000000 if buy_f < 1000 else buy_f
                         sell_clean = sell_f * 1000000 if sell_f < 1000 else sell_f
                         
-                        if "PNJ" in gold_type:
+                        if strip_accents(pnj_keyword).upper() in strip_accents(gold_type).upper():
                             result["pnj_buy"] = buy_clean
                             result["pnj_sell"] = sell_clean
-                        else:
+                        elif strip_accents(sjc_keyword).upper() in strip_accents(gold_type).upper():
                             result["sjc_buy"] = buy_clean
                             result["sjc_sell"] = sell_clean
                     except ValueError:
@@ -72,15 +117,15 @@ def scrape_gold_source(url: str, headers: dict, result: dict):
                         elif val < 100000:
                             val *= 1000
                         return val
-
+                    
                     row_text = " ".join(cells).upper()
-                    if "SJC" in row_text:
+                    if strip_accents(sjc_keyword).upper() in strip_accents(row_text).upper():
                         try:
                             result["sjc_buy"] = parse_price(cells[2])
                             result["sjc_sell"] = parse_price(cells[3])
                         except Exception:
                             pass
-                    elif "PNJ" in row_text:
+                    elif strip_accents(pnj_keyword).upper() in strip_accents(row_text).upper():
                         try:
                             result["pnj_buy"] = parse_price(cells[2])
                             result["pnj_sell"] = parse_price(cells[3])
@@ -91,27 +136,46 @@ def scrape_gold_source(url: str, headers: dict, result: dict):
 
 @app.get("/api/v1/scrape/gold")
 def get_gold_prices(
-    sjc_url: str = "https://sjc.com.vn/xml/tygiagold.xml",
-    pnj_url: str = "https://giavang.pnj.com.vn/"
+    sjc_url: str,
+    pnj_url: str,
+    sjc_keyword: str,
+    sjc_location: str,
+    pnj_keyword: str,
+    pnj_location: str
 ):
     """
-    Fetches Gold rates. Dynamically checks if the provided URLs return XML or HTML,
-    and parses them dynamically without hardcoding format expectations for either.
+    Fetches Gold rates dynamically using the provided URLs, keywords, and locations.
     """
     result = {
-        "sjc_buy": 80000000.0,
-        "sjc_sell": 82000000.0,
-        "pnj_buy": 73900000.0,
-        "pnj_sell": 74900000.0
+        "sjc_buy": 0.0,
+        "sjc_sell": 0.0,
+        "pnj_buy": 0.0,
+        "pnj_sell": 0.0
     }
     
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
 
-    # Scrape both sources dynamically
-    scrape_gold_source(sjc_url, headers, result)
-    scrape_gold_source(pnj_url, headers, result)
+    # Scrape both sources dynamically using input keywords and locations
+    scrape_gold_source(
+        sjc_url,
+        headers,
+        result,
+        sjc_keyword=sjc_keyword,
+        sjc_location=sjc_location,
+        pnj_keyword=pnj_keyword,
+        pnj_location=pnj_location
+    )
+    scrape_gold_source(
+        pnj_url,
+        headers,
+        result,
+        sjc_keyword=sjc_keyword,
+        sjc_location=sjc_location,
+        pnj_keyword=pnj_keyword,
+        pnj_location=pnj_location
+    )
     
     return result
 
@@ -216,15 +280,14 @@ def scrape_forex_source(url: str, headers: dict, result: dict):
 
 @app.get("/api/v1/scrape/forex")
 def get_forex_rates(
-    forex_url: str = "https://open.er-api.com/v6/latest/USD"
+    forex_url: str
 ):
     """
-    Fetches exchange rates. Dynamically checks if the provided URL returns JSON, XML, or HTML,
-    and parses it dynamically without hardcoded format expectations.
+    Fetches exchange rates dynamically using the provided URL.
     """
     result = {
-        "usd_vnd": 25000.0,
-        "eur_vnd": 27200.0
+        "usd_vnd": 0.0,
+        "eur_vnd": 0.0
     }
     
     headers = {
@@ -239,8 +302,8 @@ def get_forex_rates(
 @app.post("/api/v1/scrape/custom")
 def scrape_custom(payload: CustomScrapeRequest):
     """
-    Scrapes a target URL. Dynamically detects if the content is XML or HTML,
-    and parses it accordingly.
+    Scrapes a target URL. Dynamically detects if the content is JSON, XML or HTML,
+    and parses it accordingly (by keyword for JSON, or CSS Selector for XML/HTML).
     """
     from bs4 import BeautifulSoup
     
@@ -252,11 +315,85 @@ def scrape_custom(payload: CustomScrapeRequest):
         r = requests.get(payload.url, headers=headers, timeout=10)
         r.raise_for_status()
         
-        # Check Content-Type and content structure to determine if XML
+        # Check Content-Type and content structure to determine if XML/JSON/HTML
         content_type = r.headers.get("Content-Type", "").lower()
         content_stripped = r.text.strip()
-        is_xml = "xml" in content_type or content_stripped.startswith("<?xml") or content_stripped.startswith("<xml")
+        is_json = "json" in content_type or (content_stripped.startswith("{") and content_stripped.endswith("}"))
+        is_xml = not is_json and ("xml" in content_type or content_stripped.startswith("<?xml") or content_stripped.startswith("<xml"))
         
+        if is_json:
+            # Split selector into keyword and optional location (e.g. "Vàng SJC 1L::Hồ Chí Minh")
+            parts = payload.selector.split("::")
+            keyword = parts[0].strip()
+            location = parts[1].strip() if len(parts) > 1 else None
+
+            def search_json_keyword(obj, keyword, location):
+                if isinstance(obj, dict):
+                    matches = False
+                    for k, v in obj.items():
+                        if isinstance(v, str) and strip_accents(keyword).upper() in strip_accents(v).upper():
+                            matches = True
+                            break
+                    if matches and location:
+                        loc_matched = False
+                        for k, v in obj.items():
+                            if isinstance(v, str) and strip_accents(location).upper() in strip_accents(v).upper():
+                                loc_matched = True
+                                break
+                        if not loc_matched:
+                            matches = False
+                    
+                    if matches:
+                        # Check price fields first
+                        for price_key in ["BuyValue", "buy", "rate", "value", "price", "SellValue", "sell"]:
+                            if price_key in obj:
+                                val = obj[price_key]
+                                if isinstance(val, (int, float)):
+                                    return float(val)
+                                if isinstance(val, str):
+                                    try:
+                                        cleaned = val.replace(",", "").replace(".", "").strip()
+                                        return float(cleaned)
+                                    except ValueError:
+                                        pass
+                        # Fallback to any numeric field
+                        for k, v in obj.items():
+                            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                                return float(v)
+                            if isinstance(v, str):
+                                try:
+                                    cleaned = v.replace(",", "").replace(".", "").strip()
+                                    return float(cleaned)
+                                except ValueError:
+                                    pass
+                    # Recurse children
+                    for k, v in obj.items():
+                        res = search_json_keyword(v, keyword, location)
+                        if res is not None:
+                            return res
+                elif isinstance(obj, list):
+                    for item in obj:
+                        res = search_json_keyword(item, keyword, location)
+                        if res is not None:
+                            return res
+                return None
+
+            data = r.json()
+            price_found = search_json_keyword(data, keyword, location)
+            if price_found is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Từ khóa '{keyword}' và chi nhánh '{location or 'Bất kỳ'}' không tìm thấy sản phẩm có giá trị số phù hợp trong JSON."
+                )
+            
+            return {
+                "url": payload.url,
+                "selector": payload.selector,
+                "is_json": True,
+                "extracted_text": str(price_found),
+                "attributes": {}
+            }
+
         parser = "xml" if is_xml else "lxml"
         soup = BeautifulSoup(r.text, parser)
         
@@ -285,6 +422,8 @@ def scrape_custom(payload: CustomScrapeRequest):
     except requests.RequestException as re:
         logger.error(f"HTTP request failed for custom scrape of URL {payload.url}: {re}")
         raise HTTPException(status_code=400, detail=f"Failed to load target URL: {str(re)}")
+    except HTTPException as he:
+        raise he
     except Exception as e:
         logger.error(f"Failed to parse target URL {payload.url} with selector {payload.selector}: {e}")
         raise HTTPException(status_code=500, detail=f"Internal scraping error: {str(e)}")

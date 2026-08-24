@@ -1,5 +1,6 @@
 package com.path.wallet.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -24,6 +25,7 @@ public class Asset {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "block_id", nullable = false)
+    @JsonIgnore
     private DashboardBlock block;
 
     @Column(name = "asset_name", nullable = false, length = 100)
@@ -42,6 +44,10 @@ public class Asset {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @OneToMany(mappedBy = "asset", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @Builder.Default
+    private java.util.List<Transaction> transactions = new java.util.ArrayList<>();
 
     @PrePersist
     protected void onCreate() {

@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: #0B0C0E;
+    --on-surface: #e0e3e4;
+    --metallic-gold: #BF953F;
+    --deep-gold: #AA771C;
+    --trend-up: #E2E8F0;
+    --trend-down: #EF4444;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--on-surface);
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* Accessibility focus styles */
+  *:focus-visible {
+    outline: 2px solid var(--metallic-gold);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .block-border {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .gold-border {
+    border: 1px solid rgba(212, 175, 55, 0.3);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+  }
+
+  .glass-panel {
+    background-color: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .metal-panel {
+    background: linear-gradient(135deg, rgb(58, 61, 66) 0%, rgb(32, 34, 38) 40%, rgb(21, 22, 25) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: inset 0px 1px 2px rgba(255, 255, 255, 0.3), 0 8px 16px rgba(0, 0, 0, 0.8);
+  }
+}
+
+/* Responsive Grid Spans for Dashboard Widgets */
+.dashboard-widget {
+  grid-column: span 1 / span 1 !important;
+  grid-row: span var(--mobile-row-span, 1) / span var(--mobile-row-span, 1) !important;
+}
+
+@media (min-width: 640px) {
+  .dashboard-widget {
+    grid-column: span var(--tablet-col-span, 1) / span var(--tablet-col-span, 1) !important;
+    grid-row: span var(--tablet-row-span, 1) / span var(--tablet-row-span, 1) !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-widget {
+    grid-column: span var(--col-span, 4) / span var(--col-span, 4) !important;
+    grid-row: span var(--row-span, 1) / span var(--row-span, 1) !important;
+  }
+}
+

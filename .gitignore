@@ -7,8 +7,8 @@ node_modules/
 /coverage
 
 # Production / Build outputs
-/dist
-/build
+dist/
+build/
 /.next
 /out
 /bin
@@ -22,6 +22,11 @@ node_modules/
 .env.production.local
 *.env
 *.env.*
+!*.env.example
+!**/.env.example
+!*.env-example
+!**/.env-example
+
 
 # Logs
 npm-debug.log*

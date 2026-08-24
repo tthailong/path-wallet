@@ -61,4 +61,27 @@ public class EmailService {
             throw new RuntimeException("Could not send verification email. Please try again later.");
         }
     }
+
+    public void sendPasswordUpdateEmail(String toEmail, String code) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(toEmail);
+        message.setSubject("PATH Asset Tracker - Password Update Verification Code");
+        message.setText("Hello,\n\n"
+                + "We received a request to update the password for your PATH account.\n"
+                + "Please use the following 6-digit verification code to complete this change:\n\n"
+                + code + "\n\n"
+                + "This code will expire in 15 minutes.\n\n"
+                + "If you did not request a password update, please secure your account immediately.\n\n"
+                + "Best regards,\n"
+                + "PATH Asset Tracker Team");
+
+        try {
+            mailSender.send(message);
+            log.info("Password update email successfully sent to {}", toEmail);
+        } catch (Exception e) {
+            log.error("Failed to send password update email to {}", toEmail, e);
+            throw new RuntimeException("Could not send email. Please try again later.");
+        }
+    }
 }
