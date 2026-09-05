@@ -18,6 +18,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [verifyEmail, setVerifyEmail] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isServerReady, setIsServerReady] = useState(false);
   const [isServerWakingUp, setIsServerWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -35,10 +36,47 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       document.body.appendChild(script);
     }
 
-    // Warm-up ping to wake up API Gateway on Render if asleep
-    authApi.ping().catch(() => {
-      // Ignore initial silent ping error if gateway is still booting
-    });
+    // Ping server to wake it up if asleep
+    let isSubscribed = true;
+    const checkServerStatus = async () => {
+      // If taking more than 2 seconds, show waking up state
+      const slowTimer = setTimeout(() => {
+        if (isSubscribed && !isServerReady) {
+          setIsServerWakingUp(true);
+        }
+      }, 2000);
+
+      try {
+        await authApi.ping();
+        if (isSubscribed) {
+          setIsServerReady(true);
+          setIsServerWakingUp(false);
+        }
+      } catch (err) {
+        // Retry once after 5s if initial ping timed out/failed
+        if (isSubscribed) {
+          setTimeout(async () => {
+            try {
+              await authApi.ping();
+              if (isSubscribed) {
+                setIsServerReady(true);
+                setIsServerWakingUp(false);
+              }
+            } catch (retryErr) {
+              console.warn("Server health check failed after retry", retryErr);
+            }
+          }, 5000);
+        }
+      } finally {
+        clearTimeout(slowTimer);
+      }
+    };
+
+    checkServerStatus();
+
+    return () => {
+      isSubscribed = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -80,17 +118,9 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsLoading(true);
-    setIsServerWakingUp(false);
-
-    // Set a timer to notify user if server takes > 3.5s to respond (Render Cold Start)
-    const wakeupTimer = setTimeout(() => {
-      setIsServerWakingUp(true);
-    }, 3500);
 
     try {
       const response = await authApi.login(email, password);
-      clearTimeout(wakeupTimer);
-      setIsServerWakingUp(false);
       if (response && response.token) {
         localStorage.setItem('path_token', response.token);
         onLoginSuccess(response.token);
@@ -98,8 +128,6 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
         setErrorMsg('Phản hồi từ máy chủ không hợp lệ.');
       }
     } catch (e: any) {
-      clearTimeout(wakeupTimer);
-      setIsServerWakingUp(false);
       console.error(e);
       const detail = e.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
       setErrorMsg(detail);
@@ -354,11 +382,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || isServerWakingUp}
                     className="w-full py-2.5 rounded-lg bg-gold-gradient text-bg-canvas font-bold text-sm shadow-md hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
                   >
-                    {isLoading && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
-                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ...' : 'Đăng nhập hệ thống'}</span>
+                    {(isLoading || isServerWakingUp) && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
+                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ Render...' : 'Đăng nhập hệ thống'}</span>
                   </button>
 
 
