@@ -115,6 +115,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsLoading(true);
@@ -129,8 +130,12 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       }
     } catch (e: any) {
       console.error(e);
-      const detail = e.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
-      setErrorMsg(detail);
+      if (e.response?.status === 429) {
+        setErrorMsg('Hệ thống đang tạm thời giới hạn tần suất truy cập (429 Too Many Requests). Vui lòng chờ vài giây rồi thử lại.');
+      } else {
+        const detail = e.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
+        setErrorMsg(detail);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -138,6 +143,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -161,8 +167,12 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       setShowVerify(true);
     } catch (e: any) {
       console.error(e);
-      const detail = e.response?.data?.message || 'Đăng ký thất bại. Email có thể đã được đăng ký.';
-      setErrorMsg(detail);
+      if (e.response?.status === 429) {
+        setErrorMsg('Hệ thống đang tạm thời giới hạn tần suất truy cập (429 Too Many Requests). Vui lòng chờ vài giây rồi thử lại.');
+      } else {
+        const detail = e.response?.data?.message || 'Đăng ký thất bại. Email có thể đã được đăng ký.';
+        setErrorMsg(detail);
+      }
       // Reset captcha widget
       if ((window as any).turnstile) {
         (window as any).turnstile.reset('#turnstile-container');
@@ -175,6 +185,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsLoading(true);
@@ -187,8 +198,12 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       setPassword('');
     } catch (e: any) {
       console.error(e);
-      const detail = e.response?.data?.message || 'Xác thực thất bại. Mã xác thực không chính xác hoặc đã hết hạn.';
-      setErrorMsg(detail);
+      if (e.response?.status === 429) {
+        setErrorMsg('Hệ thống đang tạm thời giới hạn tần suất truy cập (429 Too Many Requests). Vui lòng chờ vài giây rồi thử lại.');
+      } else {
+        const detail = e.response?.data?.message || 'Xác thực thất bại. Mã xác thực không chính xác hoặc đã hết hạn.';
+        setErrorMsg(detail);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -198,48 +213,22 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-bg-canvas relative overflow-hidden px-4">
       {/* Background ambient glows */}
-      <div 
-        aria-hidden="true"
-        className="absolute w-[350px] h-[350px] rounded-full filter blur-[100px] pointer-events-none opacity-20"
-        style={{
-          background: 'radial-gradient(circle, rgba(212, 175, 55, 0.4) 0%, transparent 70%)',
-          top: '10%',
-          right: '15%'
-        }}
-      />
-      <div 
-        aria-hidden="true"
-        className="absolute w-[400px] h-[400px] rounded-full filter blur-[120px] pointer-events-none opacity-10"
-        style={{
-          background: 'radial-gradient(circle, rgba(139, 0, 0, 0.4) 0%, transparent 70%)',
-          bottom: '10%',
-          left: '10%'
-        }}
-      />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-metallic-gold/10 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-10 left-10 w-[300px] h-[300px] bg-emerald-500/5 blur-[100px] rounded-full pointer-events-none" />
 
+      {/* Main Container */}
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="font-brand-display tracking-wider text-4xl text-transparent bg-clip-text bg-gold-gradient font-black drop-shadow-lg mb-2">
-            PATH
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-surface-container-high border border-white/10 shadow-xl mb-4 text-metallic-gold">
+            <span className="material-symbols-outlined text-[32px]">account_balance_wallet</span>
           </div>
-          <p className="font-brand-tagline text-deep-gold uppercase font-bold text-xs tracking-widest">
-            Persist, Ambition, Try, Hope
-          </p>
+          <h1 className="font-headline-dashboard text-2xl font-bold tracking-tight text-white">PATH Asset Tracker</h1>
+          <p className="font-label-ui text-on-surface-variant text-xs mt-1">Hệ thống quản lý & theo dõi tài sản cá nhân đa tiền tệ</p>
         </div>
 
-        {/* Auth panel */}
-        <div className="metal-panel rounded-2xl shadow-2xl p-6 md:p-8 border border-white/10 backdrop-blur-xl relative">
-          <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none rounded-2xl" />
-
-          {/* Error and Success Alerts */}
-          {isServerWakingUp && (
-            <div className="mb-4 p-3 bg-amber-950/40 border border-amber-500/30 text-amber-300 text-xs rounded-lg flex items-center gap-2 animate-pulse">
-              <span className="material-symbols-outlined text-[16px] shrink-0 animate-spin">sync</span>
-              <span>Máy chủ Render đang khởi động từ trạng thái nghỉ (Cold Start). Vui lòng chờ khoảng 30-50 giây...</span>
-            </div>
-          )}
-
+        {/* Card Body */}
+        <div className="bg-surface-container-high/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl">
           {errorMsg && (
             <div className="mb-4 p-3 bg-red-950/40 border border-red-500/20 text-red-400 text-xs rounded-lg flex items-center gap-2">
               <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
@@ -271,6 +260,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     id="verify-code"
                     type="text"
                     required
+                    autoComplete="one-time-code"
                     pattern="[0-9]{6}"
                     maxLength={6}
                     value={verifyCode}
@@ -347,6 +337,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       id="login-email"
                       type="email"
                       required
+                      autoComplete="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nguyenvana@gmail.com"
@@ -363,6 +354,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
                         required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
@@ -402,6 +394,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                       id="reg-name"
                       type="text"
                       required
+                      autoComplete="name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Nguyễn Văn A"
@@ -410,13 +403,14 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="font-label-ui text-[#94A3B8] text-xs block" htmlFor="reg-email">
+                    <label className="font-label-ui text-[#94A3B8] text-[#94A3B8] text-xs block" htmlFor="reg-email">
                       Địa chỉ Email
                     </label>
                     <input
                       id="reg-email"
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
@@ -434,6 +428,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                         type={showPassword ? 'text' : 'password'}
                         required
                         minLength={12}
+                        autoComplete="new-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
