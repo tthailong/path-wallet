@@ -23,6 +23,10 @@ apiClient.interceptors.request.use((config) => {
 
 // Auth API client
 export const authApi = {
+  ping: async () => {
+    const response = await apiClient.get('/actuator/health', { timeout: 90000 });
+    return response.data;
+  },
   login: async (email: string, password_hash: string) => {
     const response = await apiClient.post('/api/v1/auth/login', { email, password: password_hash });
     return response.data; // Expected response: { token: string, ... }

@@ -18,6 +18,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [verifyEmail, setVerifyEmail] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
+  const [isServerWakingUp, setIsServerWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string>('');
@@ -33,6 +34,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       script.defer = true;
       document.body.appendChild(script);
     }
+
+    // Warm-up ping to wake up API Gateway on Render if asleep
+    authApi.ping().catch(() => {
+      // Ignore initial silent ping error if gateway is still booting
+    });
   }, []);
 
   useEffect(() => {
@@ -74,9 +80,17 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsLoading(true);
+    setIsServerWakingUp(false);
+
+    // Set a timer to notify user if server takes > 3.5s to respond (Render Cold Start)
+    const wakeupTimer = setTimeout(() => {
+      setIsServerWakingUp(true);
+    }, 3500);
 
     try {
       const response = await authApi.login(email, password);
+      clearTimeout(wakeupTimer);
+      setIsServerWakingUp(false);
       if (response && response.token) {
         localStorage.setItem('path_token', response.token);
         onLoginSuccess(response.token);
@@ -84,6 +98,8 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
         setErrorMsg('Phản hồi từ máy chủ không hợp lệ.');
       }
     } catch (e: any) {
+      clearTimeout(wakeupTimer);
+      setIsServerWakingUp(false);
       console.error(e);
       const detail = e.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.';
       setErrorMsg(detail);
@@ -189,6 +205,13 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
           <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none rounded-2xl" />
 
           {/* Error and Success Alerts */}
+          {isServerWakingUp && (
+            <div className="mb-4 p-3 bg-amber-950/40 border border-amber-500/30 text-amber-300 text-xs rounded-lg flex items-center gap-2 animate-pulse">
+              <span className="material-symbols-outlined text-[16px] shrink-0 animate-spin">sync</span>
+              <span>Máy chủ Render đang khởi động từ trạng thái nghỉ (Cold Start). Vui lòng chờ khoảng 30-50 giây...</span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="mb-4 p-3 bg-red-950/40 border border-red-500/20 text-red-400 text-xs rounded-lg flex items-center gap-2">
               <span className="material-symbols-outlined text-[16px] shrink-0">error</span>
@@ -335,7 +358,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     className="w-full py-2.5 rounded-lg bg-gold-gradient text-bg-canvas font-bold text-sm shadow-md hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
                   >
                     {isLoading && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
-                    <span>Đăng nhập hệ thống</span>
+                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ...' : 'Đăng nhập hệ thống'}</span>
                   </button>
 
 
