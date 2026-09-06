@@ -76,11 +76,15 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
       const blocks = blocksResult.status === 'fulfilled' ? blocksResult.value : [];
       const globalValuation = valuationResult.status === 'fulfilled' ? valuationResult.value : null;
 
-      // ── Round trip 2: fetch per-block data all in parallel ─────────────────
-      // For each block, fire getBlockValuation + getAssets simultaneously,
-      // then getSparkline once we have the assetId — all without awaiting each other.
+      // ── Round trip 2: fetch per-block data with small stagger delay ────────
+      // Stagger request start times slightly (80ms per block) to avoid burst traffic
+      // on Render Free Tier that triggers 429 Rate Limit responses.
       const perBlockResults = await Promise.allSettled(
-        blocks.map(async (b: any) => {
+        blocks.map(async (b: any, index: number) => {
+          if (index > 0) {
+            await new Promise((resolve) => setTimeout(resolve, index * 80));
+          }
+
           const isPLTrend = b.title === 'Xu hướng P/L';
 
           let value = `0 ${b.currency}`;

@@ -22,19 +22,17 @@ apiClient.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
-// ── 429 Cold-Start Retry Interceptor ─────────────────────────────────────────
-// When Render Free Tier wakes up cold, its edge proxy returns 429 Too Many
-// Requests for burst traffic. This interceptor automatically backs off and
-// retries rather than immediately surfacing the error to the UI.
+// ── 429 Rate-Limit & Cold-Start Retry Interceptor ────────────────────────────
+// Adds exponential backoff with randomized jitter to prevent rate-limit request storms.
 const MAX_RETRIES = 3;
-const BASE_BACKOFF_MS = 3000; // 3s → 6s → 12s
+const BASE_BACKOFF_MS = 2500; // 2.5s base delay
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
 
-    // Only retry on 429, and only if we have a config to retry with
+    // Only retry on 429 Too Many Requests, and ensure config exists
     if (error.response?.status !== 429 || !config) {
       return Promise.reject(error);
     }
@@ -45,14 +43,21 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Respect Retry-After header if server sends one, otherwise use exponential backoff
+    // Respect Retry-After header if present; otherwise use exponential backoff + jitter
     const retryAfterHeader = error.response.headers?.['retry-after'];
-    const retryAfterMs = retryAfterHeader
-      ? parseInt(retryAfterHeader, 10) * 1000
-      : BASE_BACKOFF_MS * Math.pow(2, config.__retryCount - 1);
+    let retryAfterMs: number;
+
+    if (retryAfterHeader) {
+      retryAfterMs = parseInt(retryAfterHeader, 10) * 1000;
+    } else {
+      // Exponential backoff: 2.5s -> 5s -> 10s + random jitter between 100ms and 800ms
+      const exponential = BASE_BACKOFF_MS * Math.pow(2, config.__retryCount - 1);
+      const jitter = Math.floor(Math.random() * 700) + 100;
+      retryAfterMs = exponential + jitter;
+    }
 
     console.warn(
-      `[API] 429 Too Many Requests — retry ${config.__retryCount}/${MAX_RETRIES} in ${retryAfterMs / 1000}s for ${config.url}`
+      `[API] Rate limited (429) — retrying (${config.__retryCount}/${MAX_RETRIES}) in ${Math.round(retryAfterMs / 1000)}s for ${config.url}`
     );
 
     await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
