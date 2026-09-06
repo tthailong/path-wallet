@@ -22,42 +22,34 @@ apiClient.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
-// ── 429 Rate-Limit & Cold-Start Retry Interceptor ────────────────────────────
-// Adds exponential backoff with randomized jitter to prevent rate-limit request storms.
+// ── Cold-Start Gateway Wakeup Retry Interceptor ──────────────────────────────
+// Automatically retries on 502 (Bad Gateway), 503 (Service Unavailable), or 504 (Gateway Timeout).
+// NEVER retries on 429 Rate Limits to prevent triggering rate-limit storms.
 const MAX_RETRIES = 3;
-const BASE_BACKOFF_MS = 2500; // 2.5s base delay
+const BASE_BACKOFF_MS = 3000;
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
+    const status = error.response?.status;
 
-    // Only retry on 429 Too Many Requests, and ensure config exists
-    if (error.response?.status !== 429 || !config) {
+    // Retry only on 502, 503, or 504 gateway wake-up errors. DO NOT retry on 429.
+    if (!config || (status !== 502 && status !== 503 && status !== 504)) {
       return Promise.reject(error);
     }
 
-    // Track retry count on the request config itself
     config.__retryCount = (config.__retryCount ?? 0) + 1;
     if (config.__retryCount > MAX_RETRIES) {
       return Promise.reject(error);
     }
 
-    // Respect Retry-After header if present; otherwise use exponential backoff + jitter
-    const retryAfterHeader = error.response.headers?.['retry-after'];
-    let retryAfterMs: number;
-
-    if (retryAfterHeader) {
-      retryAfterMs = parseInt(retryAfterHeader, 10) * 1000;
-    } else {
-      // Exponential backoff: 2.5s -> 5s -> 10s + random jitter between 100ms and 800ms
-      const exponential = BASE_BACKOFF_MS * Math.pow(2, config.__retryCount - 1);
-      const jitter = Math.floor(Math.random() * 700) + 100;
-      retryAfterMs = exponential + jitter;
-    }
+    const exponential = BASE_BACKOFF_MS * Math.pow(2, config.__retryCount - 1);
+    const jitter = Math.floor(Math.random() * 700) + 100;
+    const retryAfterMs = exponential + jitter;
 
     console.warn(
-      `[API] Rate limited (429) — retrying (${config.__retryCount}/${MAX_RETRIES}) in ${Math.round(retryAfterMs / 1000)}s for ${config.url}`
+      `[API] Gateway wakeup error (${status}) — retrying (${config.__retryCount}/${MAX_RETRIES}) in ${Math.round(retryAfterMs / 1000)}s for ${config.url}`
     );
 
     await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
