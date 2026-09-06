@@ -64,18 +64,23 @@ export const authApi = {
     return response.data;
   },
 
-  // Safe Backend-Delegated Warmup: Hits a single non-blocking endpoint on API Gateway
+  // Fire-and-forget parallel warmup across all 4 Render microservices
   warmupAll: async () => {
     if (env.VITE_SKIP_SERVER_WARMUP === 'true' || env.PUBLIC_SKIP_SERVER_WARMUP === 'true') {
       return;
     }
 
-    try {
-      // Single request to API Gateway; Gateway handles fan-out pings to downstream microservices
-      await apiClient.get('/api/v1/system/warmup', { timeout: 10000 });
-    } catch {
-      // Swallow initial connection error if Gateway is still spinning up
-    }
+    const serviceUrls = [
+      'https://path-api-gateway.onrender.com/actuator/health',
+      'https://path-auth-service.onrender.com/actuator/health',
+      'https://path-wallet-service.onrender.com/actuator/health',
+      'https://path-scraper-service.onrender.com/actuator/health',
+    ];
+
+    // Fire-and-forget fetch with mode: 'no-cors' to wake all instances in parallel
+    serviceUrls.forEach((url) => {
+      fetch(url, { method: 'GET', mode: 'no-cors' }).catch(() => {});
+    });
   },
 
   login: async (email: string, password_hash: string) => {
