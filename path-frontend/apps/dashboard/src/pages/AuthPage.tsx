@@ -20,7 +20,8 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [isLoading, setIsLoading] = useState(false);
   // If VITE_SKIP_SERVER_WARMUP=true (local dev / Docker), server is assumed
   // to always be ready — skip the warmup ping entirely so login is never blocked.
-  const skipWarmup = import.meta.env.VITE_SKIP_SERVER_WARMUP === 'true';
+  const env = import.meta.env;
+  const skipWarmup = env.VITE_SKIP_SERVER_WARMUP === 'true' || env.PUBLIC_SKIP_SERVER_WARMUP === 'true' || env.SKIP_SERVER_WARMUP === 'true';
   const [isServerReady, setIsServerReady] = useState(skipWarmup);
   const [isServerWakingUp, setIsServerWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -77,7 +78,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   useEffect(() => {
     if (activeTab === 'register' && !showVerify) {
-      const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+      const siteKey = env.VITE_TURNSTILE_SITE_KEY || env.PUBLIC_TURNSTILE_SITE_KEY || env.TURNSTILE_SITE_KEY;
       if (!siteKey) {
         console.warn("VITE_TURNSTILE_SITE_KEY environment variable is not defined");
         return;
@@ -378,11 +379,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    disabled={isLoading || isServerWakingUp}
+                    disabled={isLoading}
                     className="w-full py-2.5 rounded-lg bg-gold-gradient text-bg-canvas font-bold text-sm shadow-md hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
                   >
-                    {(isLoading || isServerWakingUp) && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
-                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ Render...' : 'Đăng nhập hệ thống'}</span>
+                    {isLoading && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
+                    <span>{isServerWakingUp && !isServerReady ? 'Đang kích hoạt máy chủ Render... (Có thể đăng nhập ngay)' : 'Đăng nhập hệ thống'}</span>
                   </button>
                 </form>
               ) : (
@@ -458,11 +459,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    disabled={isLoading || isServerWakingUp}
+                    disabled={isLoading}
                     className="w-full py-2.5 rounded-lg bg-gold-gradient text-bg-canvas font-bold text-sm shadow-md hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
                   >
-                    {(isLoading || isServerWakingUp) && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
-                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ Render...' : 'Đăng ký tài khoản mới'}</span>
+                    {isLoading && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
+                    <span>{isServerWakingUp && !isServerReady ? 'Đang kích hoạt máy chủ Render...' : 'Đăng ký tài khoản mới'}</span>
                   </button>
                 </form>
               )}

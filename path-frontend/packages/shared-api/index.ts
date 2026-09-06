@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 // Get API Gateway URL from environment variable or default to local API gateway
-const API_URL = (import.meta as any).env?.VITE_API_GATEWAY_URL || 'http://localhost:8080';
+const env = (import.meta as any).env || {};
+const API_URL = env.VITE_API_GATEWAY_URL || env.PUBLIC_API_GATEWAY_URL || env.API_GATEWAY_URL || 'http://localhost:8080';
 
 export const apiClient = axios.create({
   baseURL: API_URL,
