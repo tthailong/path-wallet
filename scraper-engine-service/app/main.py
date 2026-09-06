@@ -20,6 +20,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.get("/actuator/health")
+def health_check():
+    return {"status": "UP"}
+
 class CustomScrapeRequest(BaseModel):
     url: str
     selector: str
