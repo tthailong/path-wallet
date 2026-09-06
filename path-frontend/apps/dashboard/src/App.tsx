@@ -19,52 +19,69 @@ export default function App() {
   const [lastUpdated, setLastUpdated] = useState<string>('13:11:39 04/08/2026');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  // Fetch user profile on token change
+  // Serialized startup sequence:
+  // 1. Fetch profile first (auth-service must be up before wallet-core-service calls)
+  // 2. Only AFTER profile succeeds, start the wallet polling interval with a
+  //    2-second grace delay so wallet-core-service finishes its cold start.
   useEffect(() => {
     if (!token) {
       setUserProfile(null);
       return;
     }
 
-    async function fetchProfile() {
-      try {
-        const profile = await authApi.getProfile();
-        setUserProfile(profile);
-      } catch (e: any) {
-        console.error("Failed to fetch user profile", e);
-        if (e.response) {
-          localStorage.removeItem('path_token');
-          setToken(null);
-          setUserProfile(null);
-        }
-      }
-    }
-    fetchProfile();
-  }, [token]);
-
-  // Syncing with backend API where possible
-  useEffect(() => {
-    if (!token) return;
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+    let isMounted = true;
 
     async function loadBackendData() {
       try {
         const val = await walletApi.getValuation();
-        if (val) {
+        if (val && isMounted) {
           const now = new Date();
           const pad = (n: number) => n.toString().padStart(2, '0');
           setLastUpdated(`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${pad(now.getDate())}/${pad(now.getMonth()+1)}/${now.getFullYear()}`);
         }
       } catch (e: any) {
-        console.log("Backend offline or connection failed. Operating in standalone demo mode.");
-        if (e.response?.status === 401) {
+        console.log('Backend offline or connection failed. Operating in standalone demo mode.');
+        if (e.response?.status === 401 && isMounted) {
           localStorage.removeItem('path_token');
           setToken(null);
         }
       }
     }
-    loadBackendData();
-    const interval = setInterval(loadBackendData, 30000);
-    return () => clearInterval(interval);
+
+    async function startup() {
+      // Step 1: fetch profile (auth-service)
+      try {
+        const profile = await authApi.getProfile();
+        if (!isMounted) return;
+        setUserProfile(profile);
+      } catch (e: any) {
+        console.error('Failed to fetch user profile', e);
+        if (e.response && isMounted) {
+          localStorage.removeItem('path_token');
+          setToken(null);
+          setUserProfile(null);
+        }
+        return; // abort — don't start wallet polling if auth failed
+      }
+
+      // Step 2: wait 2s grace period, then start wallet polling so
+      // wallet-core-service has time to complete its own cold start.
+      graceTimer = setTimeout(() => {
+        if (!isMounted) return;
+        loadBackendData();
+        intervalId = setInterval(loadBackendData, 30000);
+      }, 2000);
+    }
+
+    startup();
+
+    return () => {
+      isMounted = false;
+      if (graceTimer) clearTimeout(graceTimer);
+      if (intervalId) clearInterval(intervalId);
+    };
   }, [token]);
 
   // Action: Simulate pricing reload

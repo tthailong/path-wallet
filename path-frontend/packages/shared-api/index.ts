@@ -21,6 +21,44 @@ apiClient.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
+// ── 429 Cold-Start Retry Interceptor ─────────────────────────────────────────
+// When Render Free Tier wakes up cold, its edge proxy returns 429 Too Many
+// Requests for burst traffic. This interceptor automatically backs off and
+// retries rather than immediately surfacing the error to the UI.
+const MAX_RETRIES = 3;
+const BASE_BACKOFF_MS = 3000; // 3s → 6s → 12s
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+
+    // Only retry on 429, and only if we have a config to retry with
+    if (error.response?.status !== 429 || !config) {
+      return Promise.reject(error);
+    }
+
+    // Track retry count on the request config itself
+    config.__retryCount = (config.__retryCount ?? 0) + 1;
+    if (config.__retryCount > MAX_RETRIES) {
+      return Promise.reject(error);
+    }
+
+    // Respect Retry-After header if server sends one, otherwise use exponential backoff
+    const retryAfterHeader = error.response.headers?.['retry-after'];
+    const retryAfterMs = retryAfterHeader
+      ? parseInt(retryAfterHeader, 10) * 1000
+      : BASE_BACKOFF_MS * Math.pow(2, config.__retryCount - 1);
+
+    console.warn(
+      `[API] 429 Too Many Requests — retry ${config.__retryCount}/${MAX_RETRIES} in ${retryAfterMs / 1000}s for ${config.url}`
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
+    return apiClient(config);
+  }
+);
+
 // Auth API client
 export const authApi = {
   ping: async () => {

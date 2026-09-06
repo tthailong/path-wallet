@@ -11,14 +11,17 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  
+
   // Verification sub-view state
   const [showVerify, setShowVerify] = useState(false);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyEmail, setVerifyEmail] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isServerReady, setIsServerReady] = useState(false);
+  // If VITE_SKIP_SERVER_WARMUP=true (local dev / Docker), server is assumed
+  // to always be ready — skip the warmup ping entirely so login is never blocked.
+  const skipWarmup = import.meta.env.VITE_SKIP_SERVER_WARMUP === 'true';
+  const [isServerReady, setIsServerReady] = useState(skipWarmup);
   const [isServerWakingUp, setIsServerWakingUp] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -36,46 +39,39 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
       document.body.appendChild(script);
     }
 
-    // Ping server to wake it up if asleep
-    let isSubscribed = true;
-    const checkServerStatus = async () => {
-      // If taking more than 2 seconds, show waking up state
-      const slowTimer = setTimeout(() => {
-        if (isSubscribed && !isServerReady) {
-          setIsServerWakingUp(true);
-        }
-      }, 2000);
+    // Skip warmup ping in local/dev environments — server always ready instantly
+    if (skipWarmup) return;
 
+    let isSubscribed = true;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const slowTimer = setTimeout(() => {
+      if (isSubscribed && !isServerReady) {
+        setIsServerWakingUp(true);
+      }
+    }, 2000);
+
+    const poll = async () => {
       try {
         await authApi.ping();
         if (isSubscribed) {
           setIsServerReady(true);
           setIsServerWakingUp(false);
         }
-      } catch (err) {
-        // Retry once after 5s if initial ping timed out/failed
+      } catch {
+        // Server not ready yet — schedule next attempt in 5 seconds
         if (isSubscribed) {
-          setTimeout(async () => {
-            try {
-              await authApi.ping();
-              if (isSubscribed) {
-                setIsServerReady(true);
-                setIsServerWakingUp(false);
-              }
-            } catch (retryErr) {
-              console.warn("Server health check failed after retry", retryErr);
-            }
-          }, 5000);
+          pollTimer = setTimeout(poll, 5000);
         }
-      } finally {
-        clearTimeout(slowTimer);
       }
     };
 
-    checkServerStatus();
+    poll();
 
     return () => {
       isSubscribed = false;
+      clearTimeout(slowTimer);
+      if (pollTimer) clearTimeout(pollTimer);
     };
   }, []);
 
@@ -86,7 +82,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
         console.warn("VITE_TURNSTILE_SITE_KEY environment variable is not defined");
         return;
       }
-      
+
       const interval = setInterval(() => {
         if ((window as any).turnstile) {
           clearInterval(interval);
@@ -224,8 +220,16 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
             <span className="material-symbols-outlined text-[32px]">account_balance_wallet</span>
           </div>
           <h1 className="font-headline-dashboard text-2xl font-bold tracking-tight text-white">PATH Asset Tracker</h1>
-          <p className="font-label-ui text-on-surface-variant text-xs mt-1">Hệ thống quản lý & theo dõi tài sản cá nhân đa tiền tệ</p>
+          <p className="font-label-ui text-on-surface-variant text-xs mt-1">Hệ thống quản lý &amp; theo dõi tài sản cá nhân đa tiền tệ</p>
         </div>
+
+        {/* Server waking-up status banner */}
+        {isServerWakingUp && !isServerReady && (
+          <div className="mb-4 p-3 bg-amber-950/40 border border-amber-500/20 text-amber-400 text-xs rounded-lg flex items-center gap-2">
+            <span className="w-3.5 h-3.5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin shrink-0" />
+            <span>Máy chủ Render đang khởi động (cold start). Vui lòng chờ trong giây lát...</span>
+          </div>
+        )}
 
         {/* Card Body */}
         <div className="bg-surface-container-high/80 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl">
@@ -380,8 +384,6 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     {(isLoading || isServerWakingUp) && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
                     <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ Render...' : 'Đăng nhập hệ thống'}</span>
                   </button>
-
-
                 </form>
               ) : (
                 /* Register Form */
@@ -456,11 +458,11 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || isServerWakingUp}
                     className="w-full py-2.5 rounded-lg bg-gold-gradient text-bg-canvas font-bold text-sm shadow-md hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
                   >
-                    {isLoading && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
-                    <span>Đăng ký tài khoản mới</span>
+                    {(isLoading || isServerWakingUp) && <span className="w-4 h-4 border-2 border-bg-canvas border-t-transparent rounded-full animate-spin" />}
+                    <span>{isServerWakingUp ? 'Đang kích hoạt máy chủ Render...' : 'Đăng ký tài khoản mới'}</span>
                   </button>
                 </form>
               )}

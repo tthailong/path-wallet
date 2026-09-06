@@ -67,101 +67,101 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
     }
     setIsLoading(true);
     try {
-      let blocks = await walletApi.getBlocks();
+      // ── Round trip 1: fetch blocks + global valuation in parallel ──────────
+      const [blocksResult, valuationResult] = await Promise.allSettled([
+        walletApi.getBlocks(),
+        walletApi.getValuation(),
+      ]);
 
-      const formattedBlocks: BlockConfig[] = [];
-      const globalValuation = await walletApi.getValuation();
+      const blocks = blocksResult.status === 'fulfilled' ? blocksResult.value : [];
+      const globalValuation = valuationResult.status === 'fulfilled' ? valuationResult.value : null;
 
-      for (const b of blocks) {
-        let sparklinePoints = [50, 50, 50, 50, 50, 50, 50];
-        let trend = '+0.0%';
-        let trendDirection: 'up' | 'down' = 'up';
-        let value = `0 ${b.currency}`;
-        let label = 'Giá trị:';
+      // ── Round trip 2: fetch per-block data all in parallel ─────────────────
+      // For each block, fire getBlockValuation + getAssets simultaneously,
+      // then getSparkline once we have the assetId — all without awaiting each other.
+      const perBlockResults = await Promise.allSettled(
+        blocks.map(async (b: any) => {
+          const isPLTrend = b.title === 'Xu hướng P/L';
 
-        const isPLTrend = b.title === 'Xu hướng P/L';
+          let value = `0 ${b.currency}`;
+          let trend = '+0.0%';
+          let trendDirection: 'up' | 'down' = 'up';
+          let label = 'Giá trị:';
+          let sparklinePoints = [50, 50, 50, 50, 50, 50, 50];
 
-        if (isPLTrend) {
-          label = 'Loại tài sản:';
-          value = 'Tổng tài sản';
-
-          if (globalValuation && globalValuation.length > 0) {
-            const first = globalValuation[0];
-            const roi = first.roiPercentage || 0;
-            if (roi >= 0) {
-              trend = `+${roi.toFixed(1)}%`;
-              trendDirection = 'up';
-            } else {
-              trend = `${roi.toFixed(1)}%`;
-              trendDirection = 'down';
+          if (isPLTrend) {
+            label = 'Loại tài sản:';
+            value = 'Tổng tài sản';
+            if (globalValuation && globalValuation.length > 0) {
+              const roi = globalValuation[0].roiPercentage || 0;
+              trend = roi >= 0 ? `+${roi.toFixed(1)}%` : `${roi.toFixed(1)}%`;
+              trendDirection = roi >= 0 ? 'up' : 'down';
             }
-          }
-        } else {
-          try {
-            const valuation = await walletApi.getBlockValuation(b.blockId);
-            if (valuation) {
-              const currentVal = valuation.currentValue || 0;
-              const roi = valuation.roiPercentage || 0;
-
-              if (b.currency === 'GOLD_TAEL') {
-                value = `${currentVal.toLocaleString()} lượng`;
-              } else {
-                value = `${currentVal.toLocaleString()} ${b.currency}`;
-              }
-
-              if (valuation.absoluteProfitLoss >= 0) {
-                trend = `+${roi.toFixed(1)}%`;
-                trendDirection = 'up';
-              } else {
-                trend = `${roi.toFixed(1)}%`;
-                trendDirection = 'down';
-              }
-            }
-          } catch (err) {
-            console.error("Failed to load block valuation for", b.blockId, err);
-          }
-
-          if (b.title.toLowerCase().includes('tiền mặt')) {
-            label = 'Tổng cộng:';
-          } else if (b.title.toLowerCase().includes('nắm giữ') || b.title.toLowerCase().includes('tỷ giá')) {
-            label = 'Tỷ giá mua:';
           } else {
-            label = 'Giá trị hiện tại:';
-          }
-        }
+            // Fire valuation + assets simultaneously for this block
+            const [valuationRes, assetsRes] = await Promise.allSettled([
+              walletApi.getBlockValuation(b.blockId),
+              walletApi.getAssets(b.blockId),
+            ]);
 
-        try {
-          const assets = await walletApi.getAssets(b.blockId);
-          if (assets && assets.length > 0) {
-            const hist = await walletApi.getSparkline(assets[0].assetId);
-            if (hist && hist.length > 0) {
-              sparklinePoints = hist.map((ph: any) => ph.price);
+            if (valuationRes.status === 'fulfilled' && valuationRes.value) {
+              const val = valuationRes.value;
+              const currentVal = val.currentValue || 0;
+              const roi = val.roiPercentage || 0;
+              value = b.currency === 'GOLD_TAEL'
+                ? `${currentVal.toLocaleString()} lượng`
+                : `${currentVal.toLocaleString()} ${b.currency}`;
+              trend = val.absoluteProfitLoss >= 0 ? `+${roi.toFixed(1)}%` : `${roi.toFixed(1)}%`;
+              trendDirection = val.absoluteProfitLoss >= 0 ? 'up' : 'down';
+            }
+
+            if (b.title.toLowerCase().includes('tiền mặt')) {
+              label = 'Tổng cộng:';
+            } else if (b.title.toLowerCase().includes('nắm giữ') || b.title.toLowerCase().includes('tỷ giá')) {
+              label = 'Tỷ giá mua:';
             } else {
-              const price = assets[0].latestScrapedPrice || 0;
-              sparklinePoints = [price * 0.9, price * 0.95, price * 0.93, price, price * 0.98, price * 1.02, price];
+              label = 'Giá trị hiện tại:';
+            }
+
+            if (assetsRes.status === 'fulfilled' && assetsRes.value?.length > 0) {
+              const assets = assetsRes.value;
+              try {
+                const hist = await walletApi.getSparkline(assets[0].assetId);
+                if (hist && hist.length > 0) {
+                  sparklinePoints = hist.map((ph: any) => ph.price);
+                } else {
+                  const price = assets[0].latestScrapedPrice || 0;
+                  sparklinePoints = [price * 0.9, price * 0.95, price * 0.93, price, price * 0.98, price * 1.02, price];
+                }
+              } catch {
+                const price = assetsRes.value[0]?.latestScrapedPrice || 0;
+                sparklinePoints = [price * 0.9, price * 0.95, price * 0.93, price, price * 0.98, price * 1.02, price];
+              }
             }
           }
-        } catch (err) {
-          console.error("Failed to load assets/sparkline for block", b.blockId, err);
-        }
 
-        formattedBlocks.push({
-          id: b.blockId,
-          title: b.title,
-          category: getCategory(b.title, b.currency),
-          currency: b.currency as CurrencyType,
-          trend,
-          trendDirection,
-          label,
-          value,
-          sparklinePoints,
-          colSpan: b.gridW || 4,
-          rowSpan: b.gridH || 1,
-          scrapeTargetUrl: b.scrapeTargetUrl,
-          customSelector: b.customSelector,
-          isPLTrend
-        });
-      }
+          return {
+            id: b.blockId,
+            title: b.title,
+            category: getCategory(b.title, b.currency),
+            currency: b.currency as CurrencyType,
+            trend,
+            trendDirection,
+            label,
+            value,
+            sparklinePoints,
+            colSpan: b.gridW || 4,
+            rowSpan: b.gridH || 1,
+            scrapeTargetUrl: b.scrapeTargetUrl,
+            customSelector: b.customSelector,
+            isPLTrend,
+          } as BlockConfig;
+        })
+      );
+
+      const formattedBlocks: BlockConfig[] = perBlockResults
+        .filter((r): r is PromiseFulfilledResult<BlockConfig> => r.status === 'fulfilled')
+        .map((r) => r.value);
 
       setCatalogBlocks(formattedBlocks);
 
@@ -184,6 +184,7 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
     } finally {
       setIsLoading(false);
     }
+
   };
 
   useEffect(() => {
