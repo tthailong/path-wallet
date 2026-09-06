@@ -81,8 +81,11 @@ services:
       dockerfile: Dockerfile
       args:
         - VITE_TURNSTILE_SITE_KEY=${VITE_TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
+        - PUBLIC_TURNSTILE_SITE_KEY=${PUBLIC_TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
         - VITE_API_GATEWAY_URL=${VITE_API_GATEWAY_URL:-http://localhost:8080}
+        - PUBLIC_API_GATEWAY_URL=${PUBLIC_API_GATEWAY_URL:-http://localhost:8080}
         - VITE_SKIP_SERVER_WARMUP=true
+        - PUBLIC_SKIP_SERVER_WARMUP=true
     container_name: path-frontend
     ports:
       - "3000:3000"

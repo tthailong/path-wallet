@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { authApi } from 'shared-api';
 
 interface AuthPageProps {
@@ -27,6 +27,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string>('');
+  const warmupExecuted = useRef(false);
 
   useEffect(() => {
     // Inject Turnstile script
@@ -42,6 +43,9 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
     // Skip warmup ping in local/dev environments — server always ready instantly
     if (skipWarmup) return;
+
+    if (warmupExecuted.current) return;
+    warmupExecuted.current = true;
 
     let isSubscribed = true;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
