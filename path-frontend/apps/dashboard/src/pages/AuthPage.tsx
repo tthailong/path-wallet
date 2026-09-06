@@ -54,7 +54,7 @@ export default function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
     const poll = async () => {
       try {
-        await authApi.ping();
+        await authApi.warmupAll();
         if (isSubscribed) {
           setIsServerReady(true);
           setIsServerWakingUp(false);

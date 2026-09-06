@@ -71,6 +71,15 @@ export const authApi = {
     const response = await apiClient.get('/actuator/health', { timeout: 90000 });
     return response.data;
   },
+  warmupAll: async () => {
+    // Fire light ping requests to trigger cold starts for all 4 backend services in parallel
+    return Promise.allSettled([
+      apiClient.get('/actuator/health', { timeout: 90000 }),
+      apiClient.get('/api/v1/auth/login', { timeout: 90000 }).catch(() => {}),
+      apiClient.get('/api/v1/wallet/blocks', { timeout: 90000 }).catch(() => {}),
+      apiClient.get('/api/v1/scrape/forex', { timeout: 90000, params: { forex_url: 'http://localhost' } }).catch(() => {}),
+    ]);
+  },
   login: async (email: string, password_hash: string) => {
     const response = await apiClient.post('/api/v1/auth/login', { email, password: password_hash });
     return response.data; // Expected response: { token: string, ... }
