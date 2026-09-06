@@ -72,32 +72,17 @@ export const authApi = {
     return response.data;
   },
 
-  // Safe warmup: Run sequential requests with 1.5s delay to avoid triggering burst rate limits
+  // Safe Backend-Delegated Warmup: Hits a single non-blocking endpoint on API Gateway
   warmupAll: async () => {
-    // Respect VITE_SKIP_SERVER_WARMUP or PUBLIC_SKIP_SERVER_WARMUP when true
     if (env.VITE_SKIP_SERVER_WARMUP === 'true' || env.PUBLIC_SKIP_SERVER_WARMUP === 'true') {
       return;
     }
 
-    // First ping Gateway health
     try {
-      await apiClient.get('/actuator/health', { timeout: 90000 });
+      // Single request to API Gateway; Gateway handles fan-out pings to downstream microservices
+      await apiClient.get('/api/v1/system/warmup', { timeout: 10000 });
     } catch {
-      // Ignore errors if gateway is still starting up
-    }
-
-    // Warm up backend microservices sequentially with 1.5s gaps
-    const warmTargets = [
-      '/api/v1/wallet/blocks',
-    ];
-
-    for (const url of warmTargets) {
-      await new Promise((resolve) => setTimeout(resolve, 1500)); // 1.5s delay between pings
-      try {
-        await apiClient.get(url, { timeout: 90000 });
-      } catch {
-        // Swallow cold start / auth errors to prevent blocking the UI
-      }
+      // Swallow initial connection error if Gateway is still spinning up
     }
   },
 
