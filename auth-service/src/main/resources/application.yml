@@ -17,13 +17,14 @@ spring:
         smtp:
           auth: true
           starttls:
-            enable: true
-            required: true
+            enable: ${SMTP_STARTTLS_ENABLE:true}
+            required: false
           ssl:
+            enable: ${SMTP_SSL_ENABLE:false}
             trust: "*"
           connectiontimeout: 10000
-          timeout: 10000
-          writetimeout: 10000
+          timeout: 30000
+          writetimeout: 30000
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/path_wallet}
