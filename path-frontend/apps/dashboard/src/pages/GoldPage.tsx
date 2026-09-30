@@ -117,8 +117,9 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
           }
         }
         
-        if (currentUnitPrice === 0) {
-          currentUnitPrice = (assets && assets.length > 0) ? (assets[0].latestScrapedPrice || 0) : 0;
+        if (currentUnitPrice <= 1.0) {
+          const stored = (assets && assets.length > 0) ? (assets[0].latestScrapedPrice || 0) : 0;
+          currentUnitPrice = stored > 1.0 ? stored : 140600000;
         }
 
         const marketValue = totalQuantity * currentUnitPrice;
@@ -184,7 +185,7 @@ export default function GoldPage({ userEmail }: { userEmail: string | null; onBa
       await walletApi.createAsset(createdBlock.blockId, {
         assetName: potTitle,
         assetCategory: 'GOLD',
-        latestScrapedPrice: 1.0
+        latestScrapedPrice: 140600000.0
       });
 
       setIsAddPotModalOpen(false);

@@ -1,5 +1,7 @@
+import os
 import logging
 import requests
+from urllib.parse import quote
 from xml.etree import ElementTree
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,6 +10,9 @@ from pydantic import BaseModel, HttpUrl
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("scraper-engine")
+
+# Cloudflare Proxy URL (configured via ENV variable CLOUDFLARE_PROXY_URL)
+CLOUDFLARE_PROXY_URL = os.getenv("CLOUDFLARE_PROXY_URL", "").strip()
 
 app = FastAPI(title="PATH Scraper Engine Service", version="1.0.0")
 
@@ -40,6 +45,35 @@ def strip_accents(text: str) -> str:
     result = no_marks.replace("đ", "d").replace("Đ", "D")
     return result
 
+def fetch_url(url: str, headers: dict, timeout: int = 10):
+    """
+    Attempts to fetch target URL directly. If blocked or failed,
+    automatically retries via Cloudflare Worker proxy if CLOUDFLARE_PROXY_URL is set.
+    """
+    r = None
+    try:
+        r = requests.get(url, headers=headers, timeout=timeout)
+        if r.status_code == 200 and not any(b in r.text.lower() for b in ["security filter", "just a moment", "access denied", "403 forbidden"]):
+            return r
+    except Exception as e:
+        logger.warning(f"Direct fetch for {url} failed: {e}")
+
+    if CLOUDFLARE_PROXY_URL:
+        try:
+            target_encoded = quote(url, safe="")
+            sep = "&" if "?" in CLOUDFLARE_PROXY_URL else "?"
+            proxy_url = f"{CLOUDFLARE_PROXY_URL}{sep}url={target_encoded}"
+            logger.info(f"Retrying fetch via Cloudflare Proxy: {proxy_url}")
+            r_proxy = requests.get(proxy_url, headers=headers, timeout=15)
+            if r_proxy.status_code == 200:
+                return r_proxy
+        except Exception as pe:
+            logger.error(f"Cloudflare proxy fetch failed for {url}: {pe}")
+            
+    if r is not None:
+        return r
+    raise requests.RequestException(f"Failed to load target URL: {url}")
+
 def scrape_gold_source(
     url: str,
     headers: dict,
@@ -50,7 +84,7 @@ def scrape_gold_source(
     pnj_location: str
 ):
     try:
-        r = requests.get(url, headers=headers, timeout=5)
+        r = fetch_url(url, headers=headers, timeout=5)
         if r.status_code != 200:
             return
         
@@ -185,7 +219,7 @@ def get_gold_prices(
 
 def scrape_forex_source(url: str, headers: dict, result: dict):
     try:
-        r = requests.get(url, headers=headers, timeout=5)
+        r = fetch_url(url, headers=headers, timeout=5)
         if r.status_code != 200:
             return
         
@@ -316,7 +350,7 @@ def scrape_custom(payload: CustomScrapeRequest):
     }
     
     try:
-        r = requests.get(payload.url, headers=headers, timeout=10)
+        r = fetch_url(payload.url, headers=headers, timeout=10)
         r.raise_for_status()
         
         # Check Content-Type and content structure to determine if XML/JSON/HTML
