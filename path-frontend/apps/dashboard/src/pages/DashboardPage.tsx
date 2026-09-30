@@ -183,17 +183,22 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
       if (formattedBlocks.length > 0 && !selectedCatalogBlock) {
         setSelectedCatalogBlock(formattedBlocks[0]);
       }
+      return formattedBlocks;
     } catch (err) {
       console.error("Failed to load dashboard data from API", err);
+      return [];
     } finally {
       setIsLoading(false);
     }
-
   };
 
   useEffect(() => {
     if (userEmail) {
-      loadDashboardData();
+      loadDashboardData().then((blocks) => {
+        if (blocks && blocks.length > 0) {
+          performScrapeAndLog(blocks);
+        }
+      });
     }
   }, [userEmail]);
 
@@ -215,10 +220,11 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
           let priceToLog = 0;
           const name = asset.assetName.toLowerCase();
           const category = asset.assetCategory;
+          const selectorToUse = b.customSelector || 'Vàng SJC 1L, 10L, 1KG::Hồ Chí Minh';
 
-          if (b.scrapeTargetUrl && b.customSelector) {
+          if (b.scrapeTargetUrl) {
             try {
-              const res = await scraperApi.scrapeCustom(b.scrapeTargetUrl, b.customSelector);
+              const res = await scraperApi.scrapeCustom(b.scrapeTargetUrl, selectorToUse);
               if (res && res.extracted_text) {
                 const cleanedText = res.extracted_text.replace(/[^\d.,]/g, '').replace(/,/g, '');
                 const price = parseFloat(cleanedText);
@@ -229,17 +235,21 @@ export default function DashboardPage({ isRefreshing, handleReload, userEmail }:
             } catch (err) {
               console.warn(`Failed custom scrape for block ${b.title}:`, err);
             }
-          } else if (category === 'GOLD' || name.includes('sjc') || name.includes('pnj')) {
-            if (name.includes('sjc')) {
-              priceToLog = goldData.sjc_sell || goldData.sjc_buy || 85500000;
-            } else if (name.includes('pnj')) {
-              priceToLog = goldData.pnj_sell || goldData.pnj_buy || 78200000;
-            }
-          } else if (category === 'FOREX' || name.includes('usd') || name.includes('eur')) {
-            if (name.includes('usd')) {
-              priceToLog = forexData.usd_vnd || 25400;
-            } else if (name.includes('eur')) {
-              priceToLog = forexData.eur_vnd || 27600;
+          }
+          
+          if (priceToLog === 0) {
+            if (category === 'GOLD' || name.includes('sjc') || name.includes('pnj')) {
+              if (name.includes('sjc')) {
+                priceToLog = goldData.sjc_sell || goldData.sjc_buy || 0;
+              } else if (name.includes('pnj')) {
+                priceToLog = goldData.pnj_sell || goldData.pnj_buy || 0;
+              }
+            } else if (category === 'FOREX' || name.includes('usd') || name.includes('eur')) {
+              if (name.includes('usd')) {
+                priceToLog = forexData.usd_vnd || 0;
+              } else if (name.includes('eur')) {
+                priceToLog = forexData.eur_vnd || 0;
+              }
             }
           }
 

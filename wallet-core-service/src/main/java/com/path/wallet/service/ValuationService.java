@@ -82,7 +82,8 @@ public class ValuationService {
                 assetTotalCost = assetTotalCost.add(txCost);
             }
 
-            BigDecimal assetCurrentVal = assetTotalQty.multiply(asset.getLatestScrapedPrice());
+            BigDecimal unitPrice = asset.getLatestScrapedPrice() != null ? asset.getLatestScrapedPrice() : BigDecimal.ONE;
+            BigDecimal assetCurrentVal = assetTotalQty.multiply(unitPrice);
 
             totalCost = totalCost.add(assetTotalCost);
             currentValue = currentValue.add(assetCurrentVal);
