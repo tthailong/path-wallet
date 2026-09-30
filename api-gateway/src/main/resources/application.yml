@@ -11,7 +11,7 @@ spring:
         connect-timeout: 180000
         response-timeout: 180s
       default-filters:
-        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_LAST
       routes:
         # Route to Auth & User Service
         - id: auth-service

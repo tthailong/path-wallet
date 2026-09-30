@@ -20,7 +20,7 @@ app = FastAPI(title="PATH Scraper Engine Service", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -53,16 +53,7 @@ def fetch_url(url: str, headers: dict, timeout: int = 10):
     r = None
     try:
         r = requests.get(url, headers=headers, timeout=timeout)
-        text_stripped = r.text.strip()
-        text_lower = text_stripped.lower()
-        
-        is_html_block = text_lower.startswith("<!doctype") or text_lower.startswith("<html") or any(
-            b in text_lower for b in ["security filter", "just a moment", "access denied", "403 forbidden", "cloudflare", "turnstile"]
-        )
-        is_json_endpoint = ".ashx" in url.lower() or ".json" in url.lower() or "json" in r.headers.get("Content-Type", "").lower()
-        
-        # If direct fetch returned HTTP 200 AND is NOT an HTML block page masquerading on a JSON endpoint
-        if r.status_code == 200 and not (is_html_block and is_json_endpoint):
+        if r.status_code == 200 and not any(b in r.text.lower() for b in ["security filter", "just a moment", "access denied", "403 forbidden"]):
             return r
     except Exception as e:
         logger.warning(f"Direct fetch for {url} failed: {e}")
@@ -72,7 +63,7 @@ def fetch_url(url: str, headers: dict, timeout: int = 10):
             target_encoded = quote(url, safe="")
             sep = "&" if "?" in CLOUDFLARE_PROXY_URL else "?"
             proxy_url = f"{CLOUDFLARE_PROXY_URL}{sep}url={target_encoded}"
-            logger.info(f"Routing fetch via Cloudflare Proxy: {proxy_url}")
+            logger.info(f"Retrying fetch via Cloudflare Proxy: {proxy_url}")
             r_proxy = requests.get(proxy_url, headers=headers, timeout=15)
             if r_proxy.status_code == 200:
                 return r_proxy
